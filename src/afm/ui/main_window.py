@@ -1,16 +1,19 @@
+from pathlib import Path
+
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QMainWindow, QStackedWidget, QWidget
 
 from afm.ui.pages.ajustes import AjustesPage
 from afm.ui.pages.analisis import AnalisisPage
-from afm.ui.pages.bancos import BancosPage
+from afm.ui.pages.banks import BanksPage
 from afm.ui.pages.categorias import CategoriasPage
-from afm.ui.pages.importar import ImportarPage
+from afm.ui.pages.importer import ImporterPage
 from afm.ui.pages.movimientos import MovimientosPage
 from afm.ui.pages.reglas import ReglasPage
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, db_path: Path | str | None = None) -> None:
+        """`db_path=None` usa la BD de la aplicación."""
         super().__init__()
         self.setWindowTitle(self.tr("A fin de mes"))
         self.resize(1100, 700)
@@ -21,16 +24,16 @@ class MainWindow(QMainWindow):
 
         pages = [
             (self.tr("Movimientos"), MovimientosPage),
-            (self.tr("Importar"), ImportarPage),
+            (self.tr("Importar"), lambda: ImporterPage(db_path)),
             (self.tr("Reglas"), ReglasPage),
             (self.tr("Categorías y etiquetas"), CategoriasPage),
             (self.tr("Análisis"), AnalisisPage),
-            (self.tr("Bancos"), BancosPage),
+            (self.tr("Bancos"), lambda: BanksPage(db_path)),
             (self.tr("Ajustes"), AjustesPage),
         ]
-        for title, cls in pages:
+        for title, factory in pages:
             self.sidebar.addItem(title)
-            self.stack.addWidget(cls())
+            self.stack.addWidget(factory())
 
         self.sidebar.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.sidebar.setCurrentRow(0)
