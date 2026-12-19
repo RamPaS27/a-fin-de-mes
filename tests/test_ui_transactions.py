@@ -609,3 +609,30 @@ def test_main_window_uses_transactions_page(qtbot, tmp_path):
     win = MainWindow(tmp_path / "x.sqlite")
     qtbot.addWidget(win)
     assert isinstance(win.stack.widget(0), TransactionsPage)
+
+
+def test_show_filtered_range_text_account_and_kind(page, data):
+    _ids, _cats, (_a1, a2) = data
+    page.show_filtered(date_from="2024-11-01", date_to="2024-11-30", kind="expense")
+    assert set(concepts(page)) == {MERCADONA.replace("1234", "5678"), "Cine Yelmo"}
+    page.show_filtered(date_from="2024-10-01", date_to="2024-10-31", text="luz")
+    assert concepts(page) == ["Recibo luz Iberdrola"]
+    page.show_filtered(account_id=a2)
+    assert concepts(page) == ["Cine Yelmo"]
+    page.show_filtered(date_from="2024-11-02")  # sin fecha final: hasta hoy
+    assert "Nómina noviembre" not in concepts(page) and len(concepts(page)) == 2
+    page.show_filtered(uncategorized=True, date_to="2024-10-31")
+    assert page.uncategorized_check.isChecked()
+    page.show_filtered()  # sin argumentos: vuelve a mostrarlo todo
+    assert len(concepts(page)) == 6 and not page.uncategorized_check.isChecked()
+
+
+def test_main_window_shows_transactions_with_filters(qtbot, db_path, data):
+    from afm.ui.main_window import MainWindow
+
+    win = MainWindow(db_path)
+    qtbot.addWidget(win)
+    win.sidebar.setCurrentRow(4)
+    win.show_transactions(date_from="2024-10-01", date_to="2024-10-31", text="luz")
+    assert win.stack.currentIndex() == 0
+    assert concepts(win.transactions_page) == ["Recibo luz Iberdrola"]

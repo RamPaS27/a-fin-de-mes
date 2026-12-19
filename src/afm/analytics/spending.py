@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import sqlite3
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Literal
 
 from afm.analytics.common import (
@@ -11,7 +13,11 @@ from afm.analytics.common import (
     NATURE_COLORS,
     UNCATEGORIZED_COLOR,
     DateLike,
+    add_months,
     expense_nature,
+    first_month_with_data,
+    month_bounds,
+    month_key,
     months_between,
     nature_label,
     query,
@@ -47,6 +53,37 @@ def spend_by_category(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike
             r["total"] / grand if grand else 0.0)
         for r in rows
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryBaselines:
+    """Gasto medio mensual de cada categoría en los meses anteriores a uno dado."""
+    months: int  # meses realmente usados (menos de N si el historial es corto; 0 = sin historial)
+    average_cents: dict[int | None, int]  # categoría (None = sin categoría) → media; ausente = 0
+
+
+def category_averages(conn: sqlite3.Connection, year: int, month: int, n: int = 3,
+                      cuentas: Sequence[int] | None = None) -> CategoryBaselines:
+    """Media mensual del gasto por categoría en los `n` meses anteriores al indicado.
+
+    Igual que en `month_summary`, solo cuentan los meses desde el primer movimiento registrado
+    (un mes posterior sin gasto en la categoría sí cuenta como cero).
+    """
+    first = first_month_with_data(conn, cuentas)
+    prior = [month_key(*add_months(year, month, -k)) for k in range(1, n + 1)]
+    used = [m for m in prior if first is not None and m >= first]
+    if not used:
+        return CategoryBaselines(0, {})
+    rows = query(
+        conn, "c.id AS cid, SUM(-t.amount_cents) AS total",
+        month_bounds(int(min(used)[:4]), int(min(used)[5:]))[0],
+        month_bounds(int(max(used)[:4]), int(max(used)[5:]))[1], cuentas,
+        where=_EXPENSE, tail="GROUP BY c.id")
+    totals: dict[int | None, int] = defaultdict(int)
+    for r in rows:
+        totals[r["cid"]] += r["total"]
+    return CategoryBaselines(
+        len(used), {cid: round(Fraction(total, len(used))) for cid, total in totals.items()})
 
 
 @dataclass(frozen=True, slots=True)

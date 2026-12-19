@@ -1,7 +1,7 @@
 """Cuadros de mensaje con un único punto de entrada (los tests los sustituyen)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
 
 def confirm(parent: QWidget | None, title: str, text: str) -> bool:
@@ -16,3 +16,14 @@ def confirm(parent: QWidget | None, title: str, text: str) -> bool:
 
 def warn(parent: QWidget | None, title: str, text: str) -> None:
     QMessageBox.warning(parent, title, text)
+
+
+def ask_save_file(parent: QWidget | None, title: str, default_name: str, name_filter: str
+                  ) -> str | None:
+    """Pide dónde guardar un archivo; devuelve la ruta o None si se cancela."""
+    path, _ = QFileDialog.getSaveFileName(parent, title, default_name, name_filter)
+    return path or None
+
+
+def info(parent: QWidget | None, title: str, text: str) -> None:
+    QMessageBox.information(parent, title, text)

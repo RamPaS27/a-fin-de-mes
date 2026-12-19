@@ -21,6 +21,8 @@ Requiere Python ≥3.11. Si PySide6 no tiene paquetes para tu versión de Python
 
 En Ubuntu se recomienda ejecutarla directamente con Python. Para Windows se generará un ejecutable con PyInstaller (que debería funcionar también en Wine).
 
+**Empaquetado y gráficos:** la página «Análisis» usa `PySide6.QtCharts` (que arrastra `Qt6Charts` y `Qt6OpenGLWidgets`). No lo excluyas en PyInstaller y, si hace falta, añádelo con `--hidden-import PySide6.QtCharts`. El cierre de mes se exporta a Excel con `openpyxl`.
+
 ## Tests y lint
 
 ```

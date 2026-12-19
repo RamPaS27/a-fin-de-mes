@@ -10,9 +10,11 @@ from datetime import date
 import pytest
 
 from afm.analytics import (
+    category_averages,
     detect_anomalies,
     detect_recurring,
     exclude_recurring,
+    export_month_close,
     include_recurring,
     list_recurring_exclusions,
     month_close_report,
@@ -358,3 +360,29 @@ def test_month_close_report(conn, book):
     only2 = month_close_report(conn, 2026, 12, [book.acc2.id])
     assert only2.summary.expenses_cents == 2500
     assert [c.concept_key for c in only2.recurring] == ["seguro decesos"]
+
+
+# ------------------------------------------------- medias por categoría y Excel
+def test_category_averages(conn, book):
+    cats = {c.name: c.id for c in services.list_categories(conn)}
+    avg = category_averages(conn, 2026, 12)
+    assert avg.months == 3
+    assert avg.average_cents[cats["Vivienda"]] == 62500  # alquiler + seguro
+    assert cats["Deporte"] in avg.average_cents  # el gimnasio cae en octubre
+    assert all(isinstance(v, int) for v in avg.average_cents.values())
+    assert category_averages(conn, 2025, 11).months == 0  # el primer mes no tiene histórico
+    assert category_averages(conn, 2025, 12).months == 1
+    assert category_averages(conn, 2026, 12, cuentas=[]).average_cents == {}
+
+
+def test_export_month_close_workbook(conn, book, tmp_path):
+    from openpyxl import load_workbook
+
+    out = export_month_close(conn, 2026, 12, tmp_path / "cierre.xlsx")
+    wb = load_workbook(out)
+    assert wb.sheetnames == ["Resumen", "Movimientos"]
+    assert wb["Movimientos"].max_row == 15  # cabecera + 14 movimientos del mes
+    cells = [c.value for row in wb["Resumen"].iter_rows() for c in row]
+    assert "Televisor MediaMarkt".upper() in {str(c).upper() for c in cells if c}
+    solo_ahorro = export_month_close(conn, 2026, 12, tmp_path / "b.xlsx", [book.acc2.id])
+    assert load_workbook(solo_ahorro)["Movimientos"].max_row == 1 + 2  # traspaso recibido y seguro

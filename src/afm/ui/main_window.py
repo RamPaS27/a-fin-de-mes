@@ -1,9 +1,10 @@
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QMainWindow, QStackedWidget, QWidget
 
 from afm.ui.pages.ajustes import AjustesPage
-from afm.ui.pages.analisis import AnalisisPage
+from afm.ui.pages.analysis import AnalysisPage
 from afm.ui.pages.banks import BanksPage
 from afm.ui.pages.categories import CategoriasPage
 from afm.ui.pages.importer import ImporterPage
@@ -27,7 +28,7 @@ class MainWindow(QMainWindow):
             (self.tr("Importar"), lambda: ImporterPage(db_path)),
             (self.tr("Reglas"), lambda: RulesPage(db_path)),
             (self.tr("Categorías y etiquetas"), lambda: CategoriasPage(db_path)),
-            (self.tr("Análisis"), AnalisisPage),
+            (self.tr("Análisis"), lambda: AnalysisPage(db_path)),
             (self.tr("Bancos"), lambda: BanksPage(db_path)),
             (self.tr("Ajustes"), AjustesPage),
         ]
@@ -42,6 +43,10 @@ class MainWindow(QMainWindow):
         categories_page.view_tag_requested.connect(
             lambda tid: self.show_transactions(tag_id=tid))
 
+        analysis_page = self.stack.widget(4)
+        analysis_page.view_transactions_requested.connect(
+            lambda request: self.show_transactions(**request.as_kwargs()))
+
         self.sidebar.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.sidebar.setCurrentRow(0)
 
@@ -52,8 +57,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.stack, 1)
         self.setCentralWidget(central)
 
-    def show_transactions(self, *, category_id: int | None = None, tag_id: int | None = None
-                          ) -> None:
-        """Abre la página Movimientos filtrada por categoría o etiqueta."""
-        self.transactions_page.show_filtered(category_id=category_id, tag_id=tag_id)
+    def show_transactions(self, *, category_id: int | None = None, tag_id: int | None = None,
+                          **filters: Any) -> None:
+        """Abre la página Movimientos filtrada (categoría, etiqueta, periodo, cuenta, texto…).
+
+        `filters` son los demás argumentos de `TransactionsPage.show_filtered`.
+        """
+        self.transactions_page.show_filtered(category_id=category_id, tag_id=tag_id, **filters)
         self.sidebar.setCurrentRow(0)

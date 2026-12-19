@@ -641,17 +641,32 @@ class TransactionsPage(QWidget):
         self._search_timer.stop()
         self.model.set_filter(self.current_filter())
 
-    def show_filtered(self, *, category_id: int | None = None, tag_id: int | None = None) -> None:
-        """Deja solo el filtro de categoría o de etiqueta indicado (todo el periodo y cuentas)."""
+    def show_filtered(self, *, category_id: int | None = None, tag_id: int | None = None,
+                      uncategorized: bool = False, date_from: str | None = None,
+                      date_to: str | None = None, account_id: int | None = None,
+                      text: str | None = None, kind: str | None = None) -> None:
+        """Deja solo los filtros indicados; el resto se queda en «todo».
+
+        Sin fechas, todo el periodo; con `date_from` y/o `date_to` (ISO), el rango. `uncategorized`
+        muestra solo los movimientos sin categoría. `kind` es 'income' o 'expense'.
+        """
         self.model.reload_reference()
         self._fill_filter_combos()
         self._building = True
         try:
-            self.period_combo.setCurrentIndex(self.period_combo.findData(PERIOD_ALL))
-            self.account_combo.setCurrentIndex(0)
-            self.kind_combo.setCurrentIndex(0)
-            self.uncategorized_check.setChecked(False)
-            self.search_edit.clear()
+            if date_from or date_to:
+                self.period_combo.setCurrentIndex(self.period_combo.findData(PERIOD_RANGE))
+                t = self._today()
+                for edit, iso, fallback in ((self.from_edit, date_from, date(1990, 1, 1)),
+                                            (self.to_edit, date_to, t)):
+                    d = date.fromisoformat(iso) if iso else fallback
+                    edit.setDate(QDate(d.year, d.month, d.day))
+            else:
+                self.period_combo.setCurrentIndex(self.period_combo.findData(PERIOD_ALL))
+            self.account_combo.setCurrentIndex(max(self.account_combo.findData(account_id), 0))
+            self.kind_combo.setCurrentIndex(max(self.kind_combo.findData(kind), 0))
+            self.uncategorized_check.setChecked(uncategorized)
+            self.search_edit.setText(text or "")
             self.category_combo.setCurrentIndex(
                 max(self.category_combo.findData(category_id if category_id is not None
                                                  else NO_CATEGORY), 0))

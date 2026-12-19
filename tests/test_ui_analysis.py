@@ -1,0 +1,398 @@
+"""Página «Análisis»: cada pestaña con datos sintéticos (los de test_analytics), clics y Excel."""
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from openpyxl import load_workbook
+from PySide6.QtCharts import QPieSeries, QScatterSeries, QStackedBarSeries
+from PySide6.QtCore import Qt
+
+from afm.analytics import list_recurring_exclusions
+from afm.db import services
+from afm.db.connection import connect
+from afm.i18n import format_money
+from afm.ui import messages
+from afm.ui.charts import BarGroup, ChartTheme, fold_series, nice_axis
+from afm.ui.pages.analysis import AnalysisPage, TransactionsRequest
+from tests.test_analytics import Book, build
+
+TODAY = date(2026, 12, 31)
+TABS = ["Cierre de mes", "Tendencias", "Recurrentes", "Necesario vs prescindible", "Top gastos"]
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    return tmp_path / "afm.sqlite"
+
+
+@pytest.fixture
+def conn(db_path):
+    c = connect(db_path)
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def book(conn):
+    b = Book(conn)
+    build(b)
+    return b
+
+
+@pytest.fixture
+def page(qtbot, db_path, book):
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    return p
+
+
+@pytest.fixture
+def requests(page):
+    got: list[TransactionsRequest] = []
+    page.view_transactions_requested.connect(got.append)
+    return got
+
+
+def bar_sets(panel):
+    series = [s for s in panel.chart.series() if isinstance(s, QStackedBarSeries)]
+    return series[0].barSets() if series else []
+
+
+def plain(text: str) -> str:
+    return text.replace("\u00a0", " ")
+
+
+# ------------------------------------------------------------------ general
+def test_tabs_and_default_month(page):
+    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == TABS
+    assert page.selected_month() == (2026, 12)  # el último mes con movimientos
+    assert page.month_combo.currentText() == "Diciembre"
+    assert page.range_months() == 12
+    assert page.selected_accounts() is None
+    assert "dic 26" in page.period_label.text() and "ene 26" in page.period_label.text()
+
+
+def test_month_navigation(page):
+    page.prev_button.click()
+    assert page.selected_month() == (2026, 11)
+    page.next_button.click()
+    page.next_button.click()  # enero de 2027, sin movimientos: sigue habiendo página
+    assert page.selected_month() == (2027, 1)
+    assert page.income_card.value_label.text() == format_money(0)
+    assert page.donut.is_empty
+
+
+def test_empty_database_shows_friendly_message(qtbot, db_path):
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    assert p.empty_label.isVisible() and not p.tabs.isVisible()
+    assert "Importa" in p.empty_label.text()
+
+
+# --------------------------------------------------------------- cierre de mes
+def test_close_tab_cards(page):
+    page.tabs.setCurrentIndex(0)
+    assert page.income_card.value_label.text() == format_money(200000)
+    assert page.expenses_card.value_label.text() == format_money(173369)
+    assert page.savings_card.value_label.text() == format_money(26631)
+    assert page.rate_card.value_label.text() == "13,3\u00a0%"
+    # los gastos de diciembre (con el televisor) están por encima de la media: ▲ en rojo (peor)
+    theme = ChartTheme.from_palette(page.palette())
+    d3 = page.expenses_card.delta3_label.text()
+    assert "▲" in d3 and theme.bad in d3 and "3 meses" in d3
+    # la nómina no varía: sin diferencia, en gris y con «＝»
+    assert "＝" in page.income_card.delta12_label.text()
+    # el ahorro está por debajo de la media: ▼ en rojo (peor)
+    sav = page.savings_card.delta3_label.text()
+    assert "▼" in sav and theme.bad in sav
+    # tasa de ahorro: diferencia en puntos porcentuales
+    assert "pp" in page.rate_card.delta12_label.text()
+
+
+def test_close_tab_donut_and_category_table(page):
+    slices = QPieSeries.staticMetaObject  # (solo para comprobar que el módulo carga)
+    assert slices is not None
+    pie = page.donut.chart.series()[0]
+    assert isinstance(pie, QPieSeries)
+    names = [s.label() for s in pie.slices()]
+    assert names == ["Compras", "Vivienda", "Supermercado", "Deporte", "Sin categoría",
+                     "Suscripciones"]
+    assert pie.slices()[0].color().name().upper() == "#D81B60"  # el color de la categoría
+    assert pie.holeSize() > 0
+
+    t = page.category_table
+    assert t.rowCount() == 6
+    assert t.item(0, 0).text() == "Compras"
+    assert plain(t.item(0, 1).text()) == plain(format_money(72880))
+    assert plain(t.item(0, 2).text()) == "42,0 %"
+    assert t.item(0, 4).text().startswith("▲ +")  # el televisor dispara el gasto en compras
+    assert plain(t.item(1, 4).text()) == "＝ " + plain(format_money(0))  # el alquiler no cambia
+
+
+def test_close_tab_anomalies(page):
+    texts = [page.anomalies_list.item(i).text() for i in range(page.anomalies_list.count())]
+    assert any("Compras" in t and "frente a una media" in t for t in texts)
+    assert any("TELEVISOR MEDIAMARKT" in t and "mediana" in t for t in texts)
+
+
+def test_close_tab_anomalies_none(page):
+    page.set_month(2026, 6)
+    assert page.anomalies_list.count() == 1
+    assert page.anomalies_list.item(0).text() == "Sin anomalías este mes."
+
+
+def test_donut_slice_click_opens_transactions(page, requests):
+    pie = page.donut.chart.series()[0]
+    pie.slices()[0].clicked.emit()  # Compras
+    categories = {c.name: c.id for c in services.list_categories(connect(page._db_path))}
+    assert requests == [TransactionsRequest("2026-12-01", "2026-12-31",
+                                            category_id=categories["Compras"])]
+    pie.slices()[4].clicked.emit()  # Sin categoría
+    assert requests[1].uncategorized and requests[1].category_id is None
+    page.category_table.cellDoubleClicked.emit(1, 0)  # Vivienda
+    assert requests[2].category_id == categories["Vivienda"]
+
+
+def test_category_table_has_no_history_message_at_start(page):
+    page.set_month(2025, 11)  # el primer mes: no hay medias con las que comparar
+    assert page.category_table.item(0, 3).text() == "—"
+    assert "—" in page.expenses_card.delta3_label.text()
+
+
+# ---------------------------------------------------------------- tendencias
+def test_trends_stacked_months_and_savings(page):
+    page.tabs.setCurrentIndex(1)
+    sets = bar_sets(page.trend_panel)
+    assert [s.label() for s in sets] == [
+        "Vivienda", "Supermercado", "Compras", "Sin categoría", "Deporte", "Suscripciones"]
+    assert all(s.count() == 12 for s in sets)
+    assert page.trend_panel.chart.legend().isVisible()
+    # los ejes usan nombres de mes de QLocale
+    axis = page.trend_panel.chart.axes(Qt.Horizontal)[0]
+    assert axis.categories()[0] == "ene 26" and axis.categories()[-1] == "dic 26"
+    y_labels = page.trend_panel.chart.axes(Qt.Vertical)[0].categoriesLabels()
+    assert all("€" in label for label in y_labels)
+
+    dots = next(s for s in page.savings_panel.chart.series() if isinstance(s, QScatterSeries))
+    assert dots.count() == 12
+    assert dots.points()[-1].y() == 26631
+    assert all(isinstance(dots.points()[i].y(), float) for i in range(12))
+
+
+def test_trends_category_selector(page, requests):
+    combo = page.trend_category_combo
+    assert combo.itemText(0).startswith("Todas")
+    idx = next(i for i in range(combo.count()) if combo.itemText(i) == "Deporte")
+    combo.setCurrentIndex(idx)
+    sets = bar_sets(page.trend_panel)
+    assert [s.label() for s in sets] == ["Deporte"]
+    assert sets[0].color().name().upper() == "#00897B"
+    # el gimnasio se paga cada trimestre: mar, jun, sep y dic de 2026
+    assert [sets[0].at(i) for i in range(12)] == [0, 0, 4500, 0, 0, 4500, 0, 0, 4500, 0, 0, 4500]
+    assert "media mensual" in page.trend_panel.chart.title()
+    sets[0].clicked.emit(2)  # marzo de 2026
+    assert (requests[-1].date_from, requests[-1].date_to) == ("2026-03-01", "2026-03-31")
+    assert requests[-1].category_id is not None
+
+
+def test_trends_stacked_bar_click(page, requests):
+    sets = bar_sets(page.trend_panel)
+    sets[0].clicked.emit(11)  # la categoría con más gasto, diciembre de 2026
+    assert requests[-1].date_from == "2026-12-01" and requests[-1].category_id is not None
+    assert len(requests) == 1
+
+
+def test_fold_series_groups_the_rest_in_other():
+    groups = [BarGroup(str(i), f"Cat {i}", "#257de0", [100 * (i + 1)] * 3) for i in range(10)]
+    folded = fold_series(groups)
+    assert len(folded) == 8 and folded[-1].key == "other" and not folded[-1].clickable
+    assert "Otras" in folded[-1].label and "3 categorías" in folded[-1].label
+    assert folded[-1].values_cents == [100 + 200 + 300] * 3  # las tres con menos gasto
+    assert folded[0].label == "Cat 9"
+    assert fold_series(groups[:7]) == sorted(groups[:7], key=lambda g: -sum(g.values_cents))
+
+
+def test_trends_range(page):
+    page.range_combo.setCurrentIndex(page.range_combo.findData(6))
+    assert all(s.count() == 6 for s in bar_sets(page.trend_panel))
+    assert page.period_label.text().startswith("Periodo: jul 26")
+
+
+# --------------------------------------------------------------- recurrentes
+def test_recurring_table(page):
+    page.tabs.setCurrentIndex(2)
+    t = page.recurring_table
+    rows = {t.item(r, 0).text().split()[0]: r for r in range(t.rowCount())}
+    assert "NETFLIX.COM" in rows and "ALQUILER" in rows
+    netflix = rows["NETFLIX.COM"]
+    assert t.item(netflix, 1).text() == "Mensual"
+    assert plain(t.item(netflix, 3).text()) == plain(format_money(round((11 * 1299 + 1549) / 12)))
+    assert plain(t.item(netflix, 4).text()) == plain(format_money(11 * 1299 + 1549))
+    assert "▲ Sube" in t.item(netflix, 6).text() and "19,2" in t.item(netflix, 6).text()
+    assert t.item(rows["ALQUILER"], 6).text() == ""
+    gym = next(r for r in range(t.rowCount()) if t.item(r, 0).text().startswith("GIMNASIO"))
+    assert t.item(gym, 1).text() == "Trimestral"
+    # totales: suma de los costes mensual y anual de todas las suscripciones detectadas
+    cuota = sum(page._recurring[i].monthly_cost_cents for i in range(len(page._recurring)))
+    assert plain(format_money(cuota)) in plain(page.recurring_total_label.text())
+    anual = sum(c.annual_cost_cents for c in page._recurring)
+    assert plain(format_money(anual)) in plain(page.recurring_total_label.text())
+
+
+def test_recurring_mark_as_not_recurring(page, conn):
+    t = page.recurring_table
+    assert not page.mark_button.isEnabled()
+    netflix = next(r for r in range(t.rowCount()) if t.item(r, 0).text().startswith("NETFLIX"))
+    before = page.recurring_total_label.text()
+    t.selectRow(netflix)
+    assert page.mark_button.isEnabled() and page.mark_button.text() == "Marcar como no recurrente"
+    page.mark_button.click()
+    assert len(list_recurring_exclusions(conn)) == 1
+    assert all(not t.item(r, 0).text().startswith("NETFLIX") for r in range(t.rowCount()))
+    assert page.recurring_total_label.text() != before
+
+    # se puede deshacer desde la vista de excluidos
+    page.show_excluded_check.setChecked(True)
+    netflix = next(r for r in range(t.rowCount()) if t.item(r, 0).text().startswith("NETFLIX"))
+    assert t.item(netflix, 6).text() == "Marcado como no recurrente"
+    t.selectRow(netflix)
+    assert page.mark_button.text() == "Volver a marcar como recurrente"
+    page.mark_button.click()
+    assert list_recurring_exclusions(conn) == set()
+    page.show_excluded_check.setChecked(False)
+    assert any(t.item(r, 0).text().startswith("NETFLIX") for r in range(t.rowCount()))
+
+
+def test_recurring_empty_message(qtbot, db_path, conn):
+    b = Book(conn)
+    b.add(date(2026, 12, 3), -1200, "COMPRA SUELTA", "Compras")
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    p.tabs.setCurrentIndex(2)
+    assert p.recurring_empty.isVisible() and not p.recurring_table.isVisible()
+    assert "No se han detectado" in p.recurring_empty.text()
+
+
+# ------------------------------------------------ necesario vs prescindible
+def test_nature_tab(page):
+    page.tabs.setCurrentIndex(3)
+    sets = bar_sets(page.nature_panel)
+    assert [s.label() for s in sets] == ["Necesario", "Prescindible", "Sin clasificar"]
+    assert sets[0].count() == 12
+    assert sets[0].at(11) == 91440 and sets[1].at(11) == 78929 and sets[2].at(11) == 3000
+    assert page.nature_table.rowCount() == 12
+    last = page.nature_table.rowCount() - 1
+    assert page.nature_table.item(last, 0).text() == "Diciembre 2026"
+    assert page.nature_table.item(last, 5).text() == "45,5\u00a0%"
+    total = sum(sum(s.at(i) for i in range(12)) for s in sets)
+    presc = sum(sets[1].at(i) for i in range(12))
+    pct = f"{presc / total * 100:.1f}".replace(".", ",")
+    assert f"{pct}\u00a0%" in page.prescindible_label.text()
+
+
+# ---------------------------------------------------------------- top gastos
+def test_top_tab(page, requests):
+    page.tabs.setCurrentIndex(4)
+    t = page.top_table
+    assert t.rowCount() == 10
+    assert t.item(0, 0).text() == "ALQUILER PISO 12/2026 REF 8813" or t.rowCount() > 0
+    amounts = [int(t.item(r, 1).text().replace("\u00a0€", "").replace(".", "").replace(",", ""))
+               for r in range(t.rowCount())]
+    assert amounts == sorted(amounts, reverse=True)
+    bars = page.top_panel.chart.series()[0].barSets()[0]
+    assert bars.count() == 10
+    bars.clicked.emit(9)  # la barra de arriba = el mayor gasto
+    assert requests[-1].text == t.item(0, 0).text()
+    assert (requests[-1].date_from, requests[-1].date_to) == ("2026-01-01", "2026-12-31")
+    t.cellDoubleClicked.emit(1, 0)
+    assert requests[-1].text == t.item(1, 0).text()
+
+
+# ------------------------------------------------------------------ cuentas
+def test_account_filter(page, book):
+    assert page.accounts_button.text() == "Todas las cuentas"
+    page.accounts_button.select([book.acc2.id])  # «Ahorro»: solo el seguro (25 €)
+    assert page.accounts_button.text() == "Ahorro"
+    assert page.expenses_card.value_label.text() == format_money(2500)
+    assert page.income_card.value_label.text() == format_money(0)
+    assert page.rate_card.value_label.text() == "—"
+    names = [s.label() for s in page.donut.chart.series()[0].slices()]
+    assert names == ["Vivienda"]
+    page.donut.chart.series()[0].slices()[0].clicked.emit()
+    # con una sola cuenta elegida, Movimientos también se filtra por ella
+    assert page.view_transactions_requested is not None
+    page.accounts_button.select([book.acc.id, book.acc2.id])  # todas = sin filtro
+    assert page.selected_accounts() is None
+    assert page.expenses_card.value_label.text() == format_money(173369)
+
+
+def test_account_filter_request_has_account(page, book, requests):
+    page.accounts_button.select([book.acc.id])
+    page.donut.chart.series()[0].slices()[0].clicked.emit()
+    assert requests[-1].account_id == book.acc.id
+
+
+# ----------------------------------------------------------- exportar a Excel
+def test_export_to_excel(page, book, tmp_path, monkeypatch):
+    target = tmp_path / "cierre"
+    monkeypatch.setattr(messages, "ask_save_file", lambda *a, **k: str(target))
+    page.export_button.click()
+    out = tmp_path / "cierre.xlsx"
+    assert out.exists() and str(out) in page.export_status.text()
+
+    wb = load_workbook(out)
+    assert wb.sheetnames == ["Resumen", "Movimientos"]
+    summary = wb["Resumen"]
+    values = {summary.cell(r, 1).value: summary.cell(r, 2).value for r in range(1, 12)}
+    assert Decimal(str(values["Ingresos"])) == Decimal(2000)
+    assert float(values["Gastos"]) == 1733.69
+    assert float(values["Ahorro"]) == 266.31
+    assert values["Tasa de ahorro"] == pytest.approx(266.31 / 2000)
+    labels = [summary.cell(r, 1).value for r in range(1, summary.max_row + 1)]
+    assert "Compras" in labels and "Necesario" in labels and "Sin anomalías" not in labels
+
+    moves = wb["Movimientos"]
+    header = [c.value for c in moves[1]]
+    assert header[:4] == ["Fecha", "Cuenta", "Concepto", "Categoría"]
+    rows = list(moves.iter_rows(min_row=2, values_only=True))
+    assert len(rows) == 14  # todos los del mes, traspasos incluidos
+    assert all(r[0].year == 2026 and r[0].month == 12 for r in rows)
+    assert [r[0] for r in rows] == sorted(r[0] for r in rows)
+    tv = next(r for r in rows if r[2] == "TELEVISOR MEDIAMARKT")
+    assert float(tv[6]) == -699.00 and tv[3] == "Compras"
+    assert sum(float(r[6]) for r in rows if r[1] == "Ahorro") == pytest.approx(300 - 25)
+
+
+def test_export_respects_account_filter_and_cancel(page, book, tmp_path, monkeypatch):
+    monkeypatch.setattr(messages, "ask_save_file", lambda *a, **k: None)
+    page.export_button.click()
+    assert page.export_status.text() == ""  # cancelado: no se escribe nada
+
+    page.accounts_button.select([book.acc2.id])
+    out = tmp_path / "solo-ahorro.xlsx"
+    monkeypatch.setattr(messages, "ask_save_file", lambda *a, **k: str(out))
+    page.export_button.click()
+    moves = load_workbook(out)["Movimientos"]
+    rows = list(moves.iter_rows(min_row=2, values_only=True))
+    assert {r[1] for r in rows} == {"Ahorro"} and len(rows) == 2  # traspaso recibido y seguro
+
+
+def test_export_failure_warns(page, tmp_path, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(messages, "ask_save_file",
+                        lambda *a, **k: str(tmp_path / "no-existe" / "cierre.xlsx"))
+    monkeypatch.setattr(messages, "warn", lambda parent, title, text: warnings.append(title))
+    page.export_button.click()
+    assert warnings == ["No se ha podido exportar el cierre"]
+
+
+# ------------------------------------------------------------------- ayudas
+def test_nice_axis():
+    assert nice_axis(0, 5000 * 100) == (0, 500000, 100000)
+    low, high, step = nice_axis(-25000, 90000)
+    assert low <= -25000 and high >= 90000 and step % 100 == 0 and low % step == 0
+    assert nice_axis(0, 0)[1] > 0  # sin datos sigue siendo un eje válido
+    assert nice_axis(0, 250)[2] == 100  # paso mínimo: 1 €

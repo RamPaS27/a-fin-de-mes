@@ -122,3 +122,9 @@ def first_month_with_data(conn: sqlite3.Connection, cuentas: Sequence[int] | Non
     """Mes (``YYYY-MM``) del primer movimiento computable, o None si no hay ninguno."""
     row = query(conn, "MIN(t.op_date) AS d", "0000-01-01", "9999-12-31", cuentas)[0]
     return row["d"][:7] if row["d"] else None
+
+
+def last_month_with_data(conn: sqlite3.Connection, cuentas: Sequence[int] | None) -> str | None:
+    """Mes (``YYYY-MM``) del último movimiento computable, o None si no hay ninguno."""
+    row = query(conn, "MAX(t.op_date) AS d", "0000-01-01", "9999-12-31", cuentas)[0]
+    return row["d"][:7] if row["d"] else None
