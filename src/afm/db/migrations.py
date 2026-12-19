@@ -1,0 +1,164 @@
+"""Migraciones por PRAGMA user_version: lista ordenada de pasos SQL.
+
+MIGRATIONS[i] lleva de la versión i a la i+1. Nunca se edita un paso ya
+publicado: se añade uno nuevo al final.
+"""
+from __future__ import annotations
+
+import sqlite3
+
+APPLICATION_ID = 0x41464D31  # «AFM1»
+
+_V1 = """
+CREATE TABLE bank_profiles (
+    id               INTEGER PRIMARY KEY,
+    name             TEXT NOT NULL UNIQUE,
+    file_kind        TEXT NOT NULL DEFAULT 'csv',
+    sheet_name       TEXT,
+    header_row       INTEGER NOT NULL DEFAULT 0,
+    mapping_json     TEXT NOT NULL DEFAULT '{}',
+    date_format      TEXT NOT NULL DEFAULT '%d/%m/%Y',
+    decimal_sep      TEXT NOT NULL DEFAULT ',',
+    thousands_sep    TEXT NOT NULL DEFAULT '.',
+    amount_mode      TEXT NOT NULL DEFAULT 'single'
+                     CHECK (amount_mode IN ('single', 'debit_credit')),
+    invert_sign      INTEGER NOT NULL DEFAULT 0,
+    header_signature TEXT,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
+CREATE TABLE accounts (
+    id              INTEGER PRIMARY KEY,
+    name            TEXT NOT NULL,
+    bank_profile_id INTEGER REFERENCES bank_profiles(id) ON DELETE SET NULL,
+    iban            TEXT,
+    currency        TEXT NOT NULL DEFAULT 'EUR',
+    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
+CREATE TABLE imports (
+    id            INTEGER PRIMARY KEY,
+    account_id    INTEGER NOT NULL REFERENCES accounts(id),
+    profile_id    INTEGER REFERENCES bank_profiles(id) ON DELETE SET NULL,
+    filename      TEXT NOT NULL,
+    file_sha256   TEXT NOT NULL,
+    imported_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    rows_total    INTEGER NOT NULL DEFAULT 0,
+    rows_new      INTEGER NOT NULL DEFAULT 0,
+    rows_duplicate INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE categories (
+    id        INTEGER PRIMARY KEY,
+    name      TEXT NOT NULL UNIQUE,
+    color     TEXT NOT NULL DEFAULT '#9E9E9E'
+              CHECK (color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
+    parent_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    nature    TEXT NOT NULL DEFAULT 'sin_clasificar'
+              CHECK (nature IN ('necesario', 'prescindible', 'ingreso',
+                                'transferencia', 'sin_clasificar')),
+    archived  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE tags (
+    id    INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE,
+    color TEXT NOT NULL DEFAULT '#9E9E9E'
+          CHECK (color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]')
+);
+
+CREATE TABLE rules (
+    id              INTEGER PRIMARY KEY,
+    name            TEXT NOT NULL,
+    enabled         INTEGER NOT NULL DEFAULT 1,
+    priority        INTEGER NOT NULL DEFAULT 100,
+    match_mode      TEXT NOT NULL DEFAULT 'all' CHECK (match_mode IN ('all', 'any')),
+    conditions_json TEXT NOT NULL DEFAULT '[]',
+    actions_json    TEXT NOT NULL DEFAULT '[]',
+    stop_processing INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
+CREATE TABLE transactions (
+    id               INTEGER PRIMARY KEY,
+    account_id       INTEGER NOT NULL REFERENCES accounts(id),
+    import_id        INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+    op_date          TEXT NOT NULL,
+    value_date       TEXT,
+    amount_cents     INTEGER NOT NULL,
+    balance_cents    INTEGER,
+    original_concept TEXT NOT NULL,
+    raw_json         TEXT NOT NULL,
+    concept          TEXT,
+    category_id      INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    notes            TEXT,
+    concept_source   TEXT NOT NULL DEFAULT 'original'
+                     CHECK (concept_source IN ('original', 'rule', 'manual')),
+    category_source  TEXT NOT NULL DEFAULT 'none'
+                     CHECK (category_source IN ('none', 'rule', 'manual')),
+    concept_rule_id  INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+    category_rule_id INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+    dedupe_key       TEXT NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    UNIQUE (account_id, dedupe_key)
+);
+CREATE INDEX idx_transactions_op_date ON transactions(op_date);
+CREATE INDEX idx_transactions_category_id ON transactions(category_id);
+CREATE INDEX idx_transactions_import_id ON transactions(import_id);
+
+CREATE TABLE transaction_tags (
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    tag_id         INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    source         TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('rule', 'manual')),
+    PRIMARY KEY (transaction_id, tag_id)
+);
+CREATE INDEX idx_transaction_tags_tag ON transaction_tags(tag_id);
+
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
+
+CREATE VIEW v_transactions AS
+SELECT t.*, COALESCE(t.concept, t.original_concept) AS display_concept
+FROM transactions t;
+
+INSERT INTO categories (name, color, nature) VALUES
+    ('Nómina',         '#2E7D32', 'ingreso'),
+    ('Supermercado',   '#F9A825', 'necesario'),
+    ('Restauración',   '#EF6C00', 'prescindible'),
+    ('Ocio',           '#8E24AA', 'prescindible'),
+    ('Transporte',     '#1E88E5', 'necesario'),
+    ('Vivienda',       '#6D4C41', 'necesario'),
+    ('Suministros',    '#00ACC1', 'necesario'),
+    ('Salud',          '#E53935', 'necesario'),
+    ('Suscripciones',  '#5E35B1', 'prescindible'),
+    ('Compras',        '#D81B60', 'prescindible'),
+    ('Transferencias', '#757575', 'transferencia'),
+    ('Otros',          '#9E9E9E', 'sin_clasificar');
+"""
+
+MIGRATIONS: list[str] = [_V1]
+LATEST_VERSION = len(MIGRATIONS)
+
+
+def get_version(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+
+def migrate(conn: sqlite3.Connection) -> int:
+    """Aplica las migraciones pendientes (cada una atómica). Devuelve la versión final."""
+    version = get_version(conn)
+    if version > LATEST_VERSION:
+        raise RuntimeError(f"user_version {version} > {LATEST_VERSION}")
+    # Evita ejecutar nada si ya está al día (y no toca application_id ajeno).
+    if version == LATEST_VERSION:
+        return version
+    conn.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    for i in range(version, LATEST_VERSION):
+        # executescript hace COMMIT previo; el BEGIN/COMMIT explícito lo hace atómico.
+        conn.executescript(
+            f"BEGIN;\n{MIGRATIONS[i]}\nPRAGMA user_version = {i + 1};\nCOMMIT;"
+        )
+    return LATEST_VERSION

@@ -1,0 +1,189 @@
+"""Movimientos: alta, consulta con filtros, edición y etiquetas.
+
+El concepto original nunca se modifica; la edición escribe en `concept`.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+from afm.db.connection import fold, transaction
+from afm.db.models import NewTransaction, TagRef, Transaction, TransactionFilter
+
+
+class _Unset:
+    def __repr__(self) -> str:
+        return "UNSET"
+
+
+UNSET: Any = _Unset()
+
+
+def _check_cents(value: int | None, field: str) -> None:
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+        raise TypeError(f"{field} debe ser int (céntimos), no {type(value).__name__}")
+
+
+def _insert_sql() -> str:
+    return ("INSERT OR IGNORE INTO transactions (account_id, import_id, op_date, value_date, "
+            "amount_cents, balance_cents, original_concept, raw_json, dedupe_key) "
+            "VALUES (?,?,?,?,?,?,?,?,?)")
+
+
+def _params(n: NewTransaction) -> tuple:
+    _check_cents(n.amount_cents, "amount_cents")
+    _check_cents(n.balance_cents, "balance_cents")
+    return (n.account_id, n.import_id, n.op_date, n.value_date, n.amount_cents, n.balance_cents,
+            n.original_concept, n.raw_json, n.dedupe_key)
+
+
+def insert_transaction(conn: sqlite3.Connection, n: NewTransaction) -> int | None:
+    """Inserta un movimiento; devuelve su id o None si es duplicado (dedupe_key)."""
+    cur = conn.execute(_insert_sql(), _params(n))
+    return cur.lastrowid if cur.rowcount else None
+
+
+def insert_transactions(conn: sqlite3.Connection, items: Iterable[NewTransaction]) -> tuple[int, int]:
+    """Inserta en bloque (atómico). Devuelve (nuevos, duplicados)."""
+    new = dup = 0
+    with transaction(conn):
+        for n in items:
+            if conn.execute(_insert_sql(), _params(n)).rowcount:
+                new += 1
+            else:
+                dup += 1
+    return new, dup
+
+
+def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
+    cl: list[str] = []
+    args: list[Any] = []
+    if f.date_from:
+        cl.append("t.op_date >= ?")
+        args.append(f.date_from)
+    if f.date_to:
+        cl.append("t.op_date <= ?")
+        args.append(f.date_to)
+    if f.account_id is not None:
+        cl.append("t.account_id = ?")
+        args.append(f.account_id)
+    if f.uncategorized:
+        cl.append("t.category_id IS NULL")
+    elif f.category_id is not None:
+        cl.append("t.category_id = ?")
+        args.append(f.category_id)
+    if f.tag_id is not None:
+        cl.append("EXISTS (SELECT 1 FROM transaction_tags tt "
+                  "WHERE tt.transaction_id = t.id AND tt.tag_id = ?)")
+        args.append(f.tag_id)
+    if f.text and f.text.strip():
+        for word in fold(f.text).split():
+            esc = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            cl.append("(fold(t.display_concept) LIKE ? ESCAPE '\\' "
+                      "OR fold(t.original_concept) LIKE ? ESCAPE '\\' "
+                      "OR fold(t.notes) LIKE ? ESCAPE '\\')")
+            args.extend([f"%{esc}%"] * 3)
+    return (" WHERE " + " AND ".join(cl)) if cl else "", args
+
+
+def _attach_tags(conn: sqlite3.Connection, txs: list[Transaction]) -> None:
+    if not txs:
+        return
+    by_id = {t.id: t for t in txs}
+    ids = list(by_id)
+    for i in range(0, len(ids), 500):  # límite de variables de SQLite
+        chunk = ids[i:i + 500]
+        q = ",".join("?" * len(chunk))
+        for r in conn.execute(
+                "SELECT tt.transaction_id, g.id, g.name, g.color, tt.source FROM transaction_tags tt "
+                f"JOIN tags g ON g.id = tt.tag_id WHERE tt.transaction_id IN ({q}) ORDER BY g.name",
+                chunk):
+            by_id[r[0]].tags.append(TagRef(r[1], r[2], r[3], r[4]))
+
+
+def list_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = None, *,
+                      limit: int | None = None, offset: int = 0,
+                      newest_first: bool = True) -> list[Transaction]:
+    where, args = _where(f or TransactionFilter())
+    order = "DESC" if newest_first else "ASC"
+    sql = (f"SELECT t.* FROM v_transactions t{where} "
+           f"ORDER BY t.op_date {order}, t.id {order}")
+    if limit is not None:
+        sql += " LIMIT ? OFFSET ?"
+        args += [limit, offset]
+    txs = [Transaction.from_row(r) for r in conn.execute(sql, args)]
+    _attach_tags(conn, txs)
+    return txs
+
+
+def count_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = None) -> int:
+    where, args = _where(f or TransactionFilter())
+    return conn.execute(f"SELECT COUNT(*) FROM v_transactions t{where}", args).fetchone()[0]
+
+
+def sum_amount_cents(conn: sqlite3.Connection, f: TransactionFilter | None = None) -> int:
+    where, args = _where(f or TransactionFilter())
+    return conn.execute(f"SELECT COALESCE(SUM(t.amount_cents), 0) FROM v_transactions t{where}",
+                        args).fetchone()[0]
+
+
+def get_transaction(conn: sqlite3.Connection, tx_id: int) -> Transaction | None:
+    r = conn.execute("SELECT * FROM v_transactions WHERE id = ?", (tx_id,)).fetchone()
+    if r is None:
+        return None
+    tx = Transaction.from_row(r)
+    _attach_tags(conn, [tx])
+    return tx
+
+
+def update_transaction(conn: sqlite3.Connection, tx_id: int, *, concept: str | None = UNSET,
+                       category_id: int | None = UNSET, notes: str | None = UNSET) -> None:
+    """Edición manual. `concept=None` vuelve al concepto original; `category_id=None` quita
+    la categoría. Solo se modifican los argumentos indicados."""
+    sets: list[str] = []
+    args: list[Any] = []
+    if concept is not UNSET:
+        value = concept.strip() if concept is not None else None
+        if value:
+            sets += ["concept = ?", "concept_source = 'manual'", "concept_rule_id = NULL"]
+            args.append(value)
+        else:
+            sets += ["concept = NULL", "concept_source = 'original'", "concept_rule_id = NULL"]
+    if category_id is not UNSET:
+        sets += ["category_id = ?", "category_source = ?", "category_rule_id = NULL"]
+        args += [category_id, "none" if category_id is None else "manual"]
+    if notes is not UNSET:
+        sets.append("notes = ?")
+        args.append(notes or None)
+    if not sets:
+        return
+    sets.append("updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')")
+    conn.execute(f"UPDATE transactions SET {', '.join(sets)} WHERE id = ?", [*args, tx_id])
+
+
+def set_transaction_tags(conn: sqlite3.Connection, tx_id: int, tag_ids: Sequence[int],
+                         source: str = "manual") -> None:
+    """Sustituye las etiquetas del movimiento."""
+    with transaction(conn):
+        conn.execute("DELETE FROM transaction_tags WHERE transaction_id = ?", (tx_id,))
+        conn.executemany(
+            "INSERT INTO transaction_tags (transaction_id, tag_id, source) VALUES (?,?,?)",
+            [(tx_id, t, source) for t in dict.fromkeys(tag_ids)])
+
+
+def add_transaction_tag(conn: sqlite3.Connection, tx_id: int, tag_id: int,
+                        source: str = "manual") -> None:
+    conn.execute("INSERT INTO transaction_tags (transaction_id, tag_id, source) VALUES (?,?,?) "
+                 "ON CONFLICT(transaction_id, tag_id) DO UPDATE SET "
+                 "source = CASE WHEN excluded.source = 'manual' THEN 'manual' ELSE source END",
+                 (tx_id, tag_id, source))
+
+
+def remove_transaction_tag(conn: sqlite3.Connection, tx_id: int, tag_id: int) -> None:
+    conn.execute("DELETE FROM transaction_tags WHERE transaction_id = ? AND tag_id = ?",
+                 (tx_id, tag_id))
+
+
+def delete_transaction(conn: sqlite3.Connection, tx_id: int) -> None:
+    conn.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
