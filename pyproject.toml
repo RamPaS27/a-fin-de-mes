@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "afm"
+version = "0.1.0"
+description = "A fin de mes: cuentas de fin de mes"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["PySide6", "openpyxl", "xlrd", "platformdirs"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-qt", "ruff"]
+
+[project.scripts]
+afm = "afm.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
