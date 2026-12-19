@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QHBoxLayout, QListWidget, QMainWindow, QStackedWid
 from afm.ui.pages.ajustes import AjustesPage
 from afm.ui.pages.analisis import AnalisisPage
 from afm.ui.pages.banks import BanksPage
-from afm.ui.pages.categorias import CategoriasPage
+from afm.ui.pages.categories import CategoriasPage
 from afm.ui.pages.importer import ImporterPage
 from afm.ui.pages.reglas import ReglasPage
 from afm.ui.pages.transactions import TransactionsPage
@@ -26,7 +26,7 @@ class MainWindow(QMainWindow):
             (self.tr("Movimientos"), lambda: TransactionsPage(db_path)),
             (self.tr("Importar"), lambda: ImporterPage(db_path)),
             (self.tr("Reglas"), ReglasPage),
-            (self.tr("Categorías y etiquetas"), CategoriasPage),
+            (self.tr("Categorías y etiquetas"), lambda: CategoriasPage(db_path)),
             (self.tr("Análisis"), AnalisisPage),
             (self.tr("Bancos"), lambda: BanksPage(db_path)),
             (self.tr("Ajustes"), AjustesPage),
@@ -34,6 +34,13 @@ class MainWindow(QMainWindow):
         for title, factory in pages:
             self.sidebar.addItem(title)
             self.stack.addWidget(factory())
+
+        self.transactions_page = self.stack.widget(0)
+        categories_page = self.stack.widget(3)
+        categories_page.view_category_requested.connect(
+            lambda cid: self.show_transactions(category_id=cid))
+        categories_page.view_tag_requested.connect(
+            lambda tid: self.show_transactions(tag_id=tid))
 
         self.sidebar.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.sidebar.setCurrentRow(0)
@@ -44,3 +51,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar)
         layout.addWidget(self.stack, 1)
         self.setCentralWidget(central)
+
+    def show_transactions(self, *, category_id: int | None = None, tag_id: int | None = None
+                          ) -> None:
+        """Abre la página Movimientos filtrada por categoría o etiqueta."""
+        self.transactions_page.show_filtered(category_id=category_id, tag_id=tag_id)
+        self.sidebar.setCurrentRow(0)

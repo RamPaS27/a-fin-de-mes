@@ -641,6 +641,25 @@ class TransactionsPage(QWidget):
         self._search_timer.stop()
         self.model.set_filter(self.current_filter())
 
+    def show_filtered(self, *, category_id: int | None = None, tag_id: int | None = None) -> None:
+        """Deja solo el filtro de categoría o de etiqueta indicado (todo el periodo y cuentas)."""
+        self.model.reload_reference()
+        self._fill_filter_combos()
+        self._building = True
+        try:
+            self.period_combo.setCurrentIndex(self.period_combo.findData(PERIOD_ALL))
+            self.account_combo.setCurrentIndex(0)
+            self.kind_combo.setCurrentIndex(0)
+            self.uncategorized_check.setChecked(False)
+            self.search_edit.clear()
+            self.category_combo.setCurrentIndex(
+                max(self.category_combo.findData(category_id if category_id is not None
+                                                 else NO_CATEGORY), 0))
+            self.tag_combo.setCurrentIndex(max(self.tag_combo.findData(tag_id), 0))
+        finally:
+            self._building = False
+        self._filters_changed()
+
     def showEvent(self, event: QEvent) -> None:  # type: ignore[override]
         super().showEvent(event)
         if not self._building:

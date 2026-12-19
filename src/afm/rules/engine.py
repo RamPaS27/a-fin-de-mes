@@ -698,3 +698,31 @@ def suggest_rule_from_transaction(txn: Transaction) -> RuleSuggestion:
         actions.append({"type": "set_category", "value": txn.category_id})
     return RuleSuggestion(tr("Rules", "Concepto contiene «{}»").format(pattern), pattern,
                           conditions, actions, concept, txn.category_id)
+
+
+# ------------------------------------------------------------- búsqueda
+def text_condition(pattern: str, *, regex: bool = False, case_sensitive: bool = False
+                   ) -> dict[str, Any]:
+    """Condición «el concepto original contiene / casa con `pattern`»."""
+    return {"field": "original_concept", "op": "regex" if regex else "contains",
+            "value": pattern.strip(), "case_sensitive": case_sensitive}
+
+
+def find_matching_transactions(pattern: str, *, regex: bool = False, case_sensitive: bool = False,
+                               conn: sqlite3.Connection | None = None) -> list[Transaction]:
+    """Movimientos existentes cuyo concepto original cumple el texto o la expresión regular.
+
+    Usa exactamente la misma comparación que una regla (sin tildes, sin distinguir mayúsculas
+    salvo `case_sensitive`), de modo que lo que se encuentra es lo que una regla con ese patrón
+    cogería. Ordenados del más reciente al más antiguo. Lanza `RuleValidationError` si el
+    patrón está vacío o la expresión regular no es válida.
+    """
+    cond = text_condition(pattern, regex=regex, case_sensitive=case_sensitive)
+    errors = _condition_errors(cond)
+    if errors:
+        raise RuleValidationError(errors)
+    probe = Rule(0, "", True, 100, "all", [cond], [], False, "")
+    with use_connection(conn) as c:
+        found = [tx for tx in get_transactions(c) if rule_matches(probe, tx)]
+    found.sort(key=lambda t: (t.op_date, t.id), reverse=True)
+    return found

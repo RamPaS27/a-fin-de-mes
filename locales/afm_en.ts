@@ -414,6 +414,54 @@
         <comment>Concepto contiene «{}»</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="46"/>
+        <source>Categories</source>
+        <comment>Necesario</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="47"/>
+        <source>Categories</source>
+        <comment>Prescindible</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="48"/>
+        <source>Categories</source>
+        <comment>Ingreso</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="49"/>
+        <source>Categories</source>
+        <comment>Transferencia</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="50"/>
+        <source>Categories</source>
+        <comment>Sin clasificar</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="66"/>
+        <source>Categories</source>
+        <comment>El nombre no puede estar vacío</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="68"/>
+        <source>Categories</source>
+        <comment>Ya existe «{}»</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/widgets/color.py" line="29"/>
+        <source>ColorWidgets</source>
+        <comment>Elegir color</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AccountDialog</name>
@@ -536,8 +584,223 @@
 <context>
     <name>CategoriasPage</name>
     <message>
-        <location filename="../src/afm/ui/pages/categorias.py" line="6"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="65"/>
         <source>Categorías y etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="79"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="99"/>
+        <source>Nombre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="79"/>
+        <source>Tipo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="79"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="99"/>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="80"/>
+        <source>Movimientos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="81"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="100"/>
+        <source>Nueva</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="82"/>
+        <source>Nueva subcategoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="83"/>
+        <source>Editar…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="84"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="261"/>
+        <source>Archivar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="85"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="103"/>
+        <source>Fusionar…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="86"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="104"/>
+        <source>Borrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="87"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="105"/>
+        <source>Ver movimientos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="88"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="106"/>
+        <source>Buscar movimientos parecidos…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="99"/>
+        <source>Usos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="101"/>
+        <source>Renombrar…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="102"/>
+        <source>Cambiar color…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="116"/>
+        <source>Categorías</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="117"/>
+        <source>Etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="192"/>
+        <source>{} (archivada)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="261"/>
+        <source>Restaurar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="294"/>
+        <source>No se ha podido crear la categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="317"/>
+        <source>No se ha podido guardar la categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="328"/>
+        <source>No se ha podido cambiar la categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="354"/>
+        <source>Fusionar categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="355"/>
+        <source>Los movimientos y las reglas de «{}» ({} movimientos, {} reglas) pasarán a la categoría que elijas y «{}» desaparecerá.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="358"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="450"/>
+        <source>Fusionar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="362"/>
+        <source>No se ha podido fusionar la categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="375"/>
+        <location filename="../src/afm/ui/pages/categories.py" line="383"/>
+        <source>Borrar categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="376"/>
+        <source>«{}» se usa en {} movimientos y {} reglas. Elige la categoría a la que pasarán antes de borrarla.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="379"/>
+        <source>Reasignar y borrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="384"/>
+        <source>¿Borrar la categoría «{}»?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="386"/>
+        <source>No se ha podido borrar la categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="401"/>
+        <source>No se ha podido crear la etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="417"/>
+        <source>No se ha podido renombrar la etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="431"/>
+        <source>No se ha podido cambiar el color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="446"/>
+        <source>Fusionar etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="447"/>
+        <source>Los movimientos y las reglas de «{}» ({} usos, {} reglas) pasarán a la etiqueta que elijas y «{}» desaparecerá.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="454"/>
+        <source>No se ha podido fusionar la etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="463"/>
+        <source>¿Borrar la etiqueta «{}»?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="466"/>
+        <source>Se quitará de {} movimientos y de {} reglas.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="468"/>
+        <source>Borrar etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/categories.py" line="470"/>
+        <source>No se ha podido borrar la etiqueta</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -568,6 +831,44 @@
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CategoryEditDialog</name>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="80"/>
+        <source>Editar categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="80"/>
+        <source>Nueva categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="85"/>
+        <source>(ninguna)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="104"/>
+        <source>Nombre:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="105"/>
+        <source>Categoría padre:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="106"/>
+        <source>Tipo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="107"/>
+        <source>Color:</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1299,6 +1600,135 @@
     </message>
 </context>
 <context>
+    <name>SimilarSearchDialog</name>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="219"/>
+        <source>Buscar movimientos parecidos para la categoría «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="221"/>
+        <source>Buscar movimientos parecidos para la etiqueta «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="225"/>
+        <source>Texto o expresión regular que debe tener el concepto original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="226"/>
+        <source>Expresión regular</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="227"/>
+        <source>Distinguir mayúsculas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="228"/>
+        <source>Buscar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="238"/>
+        <source>Fecha</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="238"/>
+        <source>Concepto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="238"/>
+        <source>Importe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="238"/>
+        <source>Categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="239"/>
+        <source>Etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="244"/>
+        <source>Marcar todos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="245"/>
+        <source>Desmarcar todos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="246"/>
+        <source>Crear una regla para los movimientos futuros con este texto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="261"/>
+        <source>Asignar la categoría «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="262"/>
+        <source>Asignar la etiqueta «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="336"/>
+        <source>%n movimiento(s) encontrado(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="369"/>
+        <source>Concepto casa con «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="370"/>
+        <source>Concepto contiene «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="380"/>
+        <source>No se han podido guardar los cambios</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TagEditDialog</name>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="134"/>
+        <source>Nueva etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="135"/>
+        <source>Renombrar etiqueta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="143"/>
+        <source>Nombre:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="145"/>
+        <source>Color:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TagsDialog</name>
     <message>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="76"/>
@@ -1326,6 +1756,14 @@
     <message>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="92"/>
         <source>Sustituir las etiquetas que ya tienen</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TargetDialog</name>
+    <message>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="181"/>
+        <source>No hay ningún otro elemento al que pasarlos.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1428,7 +1866,7 @@
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="487"/>
-        <location filename="../src/afm/ui/pages/transactions.py" line="694"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="713"/>
         <source>Todo</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1508,7 +1946,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/transactions.py" line="654"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="673"/>
         <source>%n movimiento(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1516,68 +1954,68 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="655"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="674"/>
         <source>Ingresos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="656"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="675"/>
         <source>Gastos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="657"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="676"/>
         <source>Balance: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="691"/>
-        <location filename="../src/afm/ui/pages/transactions.py" line="715"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="710"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="734"/>
         <source>Restaurar original</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="692"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="711"/>
         <source>Concepto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="693"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="712"/>
         <source>Categoría</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="697"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="716"/>
         <source>Asignar categoría a la selección…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="698"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="717"/>
         <source>Asignar categoría…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="699"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="718"/>
         <source>Asignar etiquetas a la selección…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="700"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="719"/>
         <source>Asignar etiquetas…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="702"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="721"/>
         <source>Crear regla a partir de este movimiento…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="704"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="723"/>
         <source>Ver fila original del banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="716"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="735"/>
         <source>Se restaurarán también el concepto y la categoría, y se borrarán las notas. ¿Continuar?</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1617,12 +2055,14 @@
     <name>dialog</name>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="29"/>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="57"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="33"/>
         <source>Aceptar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="30"/>
+        <location filename="../src/afm/ui/taxonomy_dialogs.py" line="58"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="34"/>
         <source>Cancelar</source>
         <translation type="unfinished"></translation>
