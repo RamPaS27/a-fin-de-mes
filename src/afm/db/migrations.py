@@ -151,7 +151,20 @@ SELECT t.*, COALESCE(t.concept, t.original_concept) AS display_concept
 FROM transactions t;
 """
 
-MIGRATIONS: list[str] = [_V1, _V2]
+# V3: grupos marcados como «no recurrente» (análisis de gastos recurrentes).
+# `category_id` NULL = grupo sin categoría; el índice único trata NULL como 0 (los ids empiezan en 1).
+_V3 = """
+CREATE TABLE recurring_exclusions (
+    id          INTEGER PRIMARY KEY,
+    concept_key TEXT NOT NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+CREATE UNIQUE INDEX idx_recurring_exclusions_key
+    ON recurring_exclusions(concept_key, COALESCE(category_id, 0));
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3]
 LATEST_VERSION = len(MIGRATIONS)
 
 

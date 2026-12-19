@@ -1,0 +1,360 @@
+"""Análisis con 14 meses sintéticos (2025-11 … 2026-12).
+
+Cuenta «Corriente»: nómina mensual, alquiler, Netflix (sube de 12,99 € a 15,49 € en el último
+cargo), gimnasio trimestral, supermercado y cajero con importes variables, compras pequeñas y un
+televisor anómalo en diciembre de 2026, y traspasos a la cuenta de ahorro (transferencias).
+Cuenta «Ahorro»: el traspaso recibido y un seguro mensual.
+"""
+from datetime import date
+
+import pytest
+
+from afm.analytics import (
+    detect_anomalies,
+    detect_recurring,
+    exclude_recurring,
+    include_recurring,
+    list_recurring_exclusions,
+    month_close_report,
+    month_summary,
+    monthly_series,
+    monthly_totals,
+    nature_breakdown,
+    normalize_concept,
+    spend_by_category,
+    top_concepts,
+)
+from afm.db import services
+from afm.db.connection import connect
+from afm.db.models import NewTransaction
+from afm.db.transactions import insert_transaction
+
+HOY = date(2026, 12, 31)
+MONTHS = [(2025 + (10 + i) // 12, (10 + i) % 12 + 1) for i in range(14)]  # 2025-11 … 2026-12
+SUPER = [3550, 8720, 12040, 4630]
+COMPRAS = [1850, 3290, 4120, 2260, 3770, 1490, 2980]
+CAJERO = [2000, 4000, 6000, 3000, 5000]
+
+
+class Book:
+    """Inserta movimientos con categoría por nombre."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.acc = services.create_account(conn, "Corriente")
+        self.acc2 = services.create_account(conn, "Ahorro")
+        self.imp = services.create_import(conn, account_id=self.acc.id, filename="a", file_sha256="a")
+        self.imp2 = services.create_import(conn, account_id=self.acc2.id, filename="b", file_sha256="b")
+        services.create_category(conn, "Deporte", color="#00897B", nature="prescindible")
+        self.n = 0
+
+    def add(self, day, cents, concept, category=None, account=1):
+        acc, imp = (self.acc, self.imp) if account == 1 else (self.acc2, self.imp2)
+        self.n += 1
+        tid = insert_transaction(self.conn, NewTransaction(
+            acc.id, imp.id, day.isoformat() if isinstance(day, date) else day, cents, concept,
+            "{}", f"k{self.n}"))
+        if category:
+            cat = services.get_category_by_name(self.conn, category)
+            self.conn.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (cat.id, tid))
+        return tid
+
+
+def build(book: Book):
+    for i, (y, m) in enumerate(MONTHS):
+        book.add(date(y, m, 28), 200000, f"NOMINA EMPRESA SL {m:02d}/{y}", "Nómina")
+        book.add(date(y, m, 1), -60000, f"ALQUILER PISO {m:02d}/{y} REF {8800 + i}", "Vivienda")
+        book.add(date(y, m, 2), -30000, "TRASPASO A AHORRO", "Transferencias")
+        book.add(date(y, m, 2), 30000, "TRASPASO RECIBIDO", "Transferencias", account=2)
+        book.add(date(y, m, 15), -2500, "SEGURO DECESOS", "Vivienda", account=2)
+        price = 1549 if i == 13 else 1299
+        book.add(date(y, m, 12), -price, f"NETFLIX.COM {12:02d}/{m:02d}/{y} AMSTERDAM", "Suscripciones")
+        if i % 3 == 1:
+            book.add(date(y, m, 5), -4500, "GIMNASIO FITZONE CUOTA TRIMESTRAL", "Deporte")
+        for k, day in enumerate((3, 9, 17, 25)):
+            book.add(date(y, m, day), -SUPER[(k + i) % 4], "COMPRA MERCADONA", "Supermercado")
+        book.add(date(y, m, 20), -CAJERO[i % 5], "CAJERO AUTOMATICO")  # sin categoría
+        book.add(date(y, m, 8 + (i * 5) % 15), -COMPRAS[i % 7], f"COMPRA AMAZON {i}", "Compras")
+    book.add(date(2026, 12, 18), -69900, "TELEVISOR MEDIAMARKT", "Compras")
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = connect(tmp_path / "afm.sqlite")
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def book(conn):
+    b = Book(conn)
+    build(b)
+    return b
+
+
+# ------------------------------------------------------------------ resumen
+def test_month_summary_excludes_transfers(conn, book):
+    s = month_summary(conn, 2026, 12)
+    assert s.income_cents == 200000  # el traspaso recibido (+300 €) no es ingreso
+    assert s.expenses_cents == 173369  # ni el traspaso enviado (−300 €) es gasto
+    assert s.savings_cents == 26631
+    assert s.savings_rate == pytest.approx(26631 / 200000)
+    assert s.n_transactions == 12  # 11 de la cuenta corriente + el seguro, sin traspasos
+    assert all(isinstance(v, int) for v in (s.income_cents, s.expenses_cents, s.savings_cents))
+
+
+def test_month_summary_account_filter(conn, book):
+    s1 = month_summary(conn, 2026, 12, [book.acc.id])
+    assert (s1.income_cents, s1.expenses_cents, s1.n_transactions) == (200000, 170869, 11)
+    s2 = month_summary(conn, 2026, 12, [book.acc2.id])
+    assert (s2.income_cents, s2.expenses_cents, s2.savings_rate) == (0, 2500, None)
+    nada = month_summary(conn, 2026, 12, [])
+    assert (nada.income_cents, nada.expenses_cents, nada.n_transactions) == (0, 0, 0)
+
+
+def test_month_summary_baselines(conn, book):
+    totals = {t.month: t for t in monthly_totals(conn, "2025-11-01", "2026-12-31")}
+    assert len(totals) == 14
+    assert totals["2026-12"].expenses_cents == 173369
+
+    s = month_summary(conn, 2026, 12)
+    prev3 = [totals[f"2026-{m:02d}"].expenses_cents for m in (9, 10, 11)]
+    assert s.expenses_vs.avg3.months == 3
+    assert s.expenses_vs.avg3.average_cents == round(sum(prev3) / 3)
+    assert s.expenses_vs.avg3.diff_cents == 173369 - s.expenses_vs.avg3.average_cents
+    assert s.expenses_vs.avg12.months == 12
+    assert s.income_vs.avg12.diff_cents == 0  # nómina constante
+    assert s.expenses_vs.avg3.diff_cents > 0  # diciembre incluye el televisor
+
+    # al principio del historial solo cuentan los meses con datos
+    assert month_summary(conn, 2025, 11).expenses_vs.avg3 is None
+    first = month_summary(conn, 2025, 12)
+    assert first.expenses_vs.avg3.months == first.expenses_vs.avg12.months == 1
+    assert month_summary(conn, 2026, 2).expenses_vs.avg12.months == 3
+
+
+def test_month_summary_empty_db(conn):
+    s = month_summary(conn, 2026, 12)
+    assert (s.income_cents, s.expenses_cents, s.savings_rate, s.expenses_vs.avg3) == (0, 0, None, None)
+
+
+# ------------------------------------------------- categorías, series, tipos
+def test_spend_by_category(conn, book):
+    rows = spend_by_category(conn, "2026-12-01", "2026-12-31")
+    assert [(r.name, r.amount_cents) for r in rows] == [
+        ("Compras", 72880), ("Vivienda", 62500), ("Supermercado", 28940), ("Deporte", 4500),
+        ("Sin categoría", 3000), ("Suscripciones", 1549)]
+    compras = rows[0]
+    assert (compras.color, compras.nature, compras.n_transactions) == ("#D81B60", "prescindible", 2)
+    assert rows[3].color == "#00897B" and rows[3].nature == "prescindible"
+    assert rows[4].category_id is None and rows[4].nature == "sin_clasificar"
+    assert sum(r.share for r in rows) == pytest.approx(1.0)
+    assert "Transferencias" not in {r.name for r in rows}
+    only2 = spend_by_category(conn, "2026-12-01", "2026-12-31", [book.acc2.id])
+    assert [(r.name, r.amount_cents) for r in only2] == [("Vivienda", 2500)]
+
+
+def test_monthly_series(conn, book):
+    total = monthly_series(conn, "2025-11-01", "2026-12-31", "total")
+    assert len(total.months) == 14 and total.months[0] == "2025-11" and total.months[-1] == "2026-12"
+    assert len(total.series) == 1 and total.series[0].values_cents[-1] == 173369
+
+    cats = monthly_series(conn, "2025-11-01", "2026-12-31", "categoria")
+    assert "Transferencias" not in {s.label for s in cats.series}
+    assert cats.series[0].label == "Vivienda"  # mayor gasto acumulado
+    by_name = {s.label: s for s in cats.series}
+    assert by_name["Deporte"].values_cents[:5] == [0, 4500, 0, 0, 4500]
+    assert by_name["Suscripciones"].color == "#5E35B1"
+    assert all(len(s.values_cents) == 14 for s in cats.series)
+    assert [sum(s.values_cents[i] for s in cats.series) for i in range(14)] == total.series[0].values_cents
+
+    tipos = monthly_series(conn, "2026-12-01", "2026-12-31", "tipo")
+    assert {s.key: s.values_cents for s in tipos.series} == {
+        "necesario": [91440], "prescindible": [78929], "sin_clasificar": [3000]}
+
+    with pytest.raises(ValueError):
+        monthly_series(conn, "2026-12-01", "2026-12-31", "otro")
+
+
+def test_nature_breakdown(conn, book):
+    rows = nature_breakdown(conn, "2026-11-01", "2026-12-31")
+    assert [r.month for r in rows] == ["2026-11", "2026-12"]
+    dec = rows[1]
+    assert (dec.necesario_cents, dec.prescindible_cents, dec.sin_clasificar_cents) == (91440, 78929, 3000)
+    assert dec.total_cents == 173369
+    # mes sin gasto en el rango: ceros
+    assert nature_breakdown(conn, "2027-01-01", "2027-01-31")[0].total_cents == 0
+
+
+def test_top_concepts_uses_display_concept(conn, book):
+    top = top_concepts(conn, "2026-12-01", "2026-12-31", 3)
+    assert [(t.concept, t.amount_cents, t.n_transactions) for t in top][:3] == [
+        ("TELEVISOR MEDIAMARKT", 69900, 1), ("ALQUILER PISO 12/2026 REF 8813", 60000, 1),
+        ("COMPRA MERCADONA", 28940, 4)]
+    assert len(top_concepts(conn, "2026-12-01", "2026-12-31", 2)) == 2
+    # el concepto editado agrupa movimientos con distinto concepto original
+    conn.execute("UPDATE transactions SET concept = 'Compra online' "
+                 "WHERE original_concept LIKE 'TELEVISOR%' OR original_concept = 'CAJERO AUTOMATICO'")
+    top = top_concepts(conn, "2026-12-01", "2026-12-31", 1)
+    assert (top[0].concept, top[0].amount_cents, top[0].n_transactions) == ("Compra online", 72900, 2)
+
+
+# ------------------------------------------------------------- recurrentes
+def test_normalize_concept():
+    assert normalize_concept("NETFLIX.COM 12/03/2026 AMSTERDAM") == normalize_concept(
+        "Netflix.com 12-04-26 Ámsterdam") == "netflix com amsterdam"
+    assert normalize_concept("ALQUILER PISO 12/2026 REF 8813") == "alquiler piso ref"
+    assert normalize_concept("1234 5678") == ""
+
+
+def test_detect_recurring(conn, book):
+    found = {c.concept_key: c for c in detect_recurring(conn, 12, hoy=HOY)}
+    # el supermercado (importes variables), el cajero y las compras no son recurrentes
+    assert set(found) == {"alquiler piso ref", "netflix com amsterdam",
+                          "gimnasio fitzone cuota trimestral", "seguro decesos"}
+
+    rent = found["alquiler piso ref"]
+    assert (rent.periodicity, rent.occurrences, rent.average_cents) == ("mensual", 12, 60000)
+    assert (rent.monthly_cost_cents, rent.annual_cost_cents) == (60000, 720000)
+    assert (rent.last_date, rent.next_expected_date) == ("2026-12-01", "2027-01-01")
+    assert not rent.price_increased and rent.category_name == "Vivienda"
+
+    nf = found["netflix com amsterdam"]
+    assert nf.periodicity == "mensual" and nf.occurrences == 12
+    assert nf.price_increased and nf.previous_amount_cents == 1299 and nf.last_amount_cents == 1549
+    assert nf.increase_pct == pytest.approx(1549 / 1299 - 1)
+    assert nf.annual_cost_cents == 11 * 1299 + 1549 and nf.average_cents == round((11 * 1299 + 1549) / 12)
+    assert nf.next_expected_date == "2027-01-12" and nf.last_date == "2026-12-12"
+    assert nf.concept == "NETFLIX.COM 12/12/2026 AMSTERDAM"
+
+    gym = found["gimnasio fitzone cuota trimestral"]
+    assert (gym.periodicity, gym.occurrences, gym.average_cents) == ("trimestral", 4, 4500)
+    assert (gym.monthly_cost_cents, gym.annual_cost_cents) == (1500, 18000)
+    assert (gym.last_date, gym.next_expected_date) == ("2026-12-05", "2027-03-05")
+
+    # ordenados por coste anual
+    costs = [c.annual_cost_cents for c in detect_recurring(conn, 12, hoy=HOY)]
+    assert costs == sorted(costs, reverse=True)
+
+
+def test_detect_recurring_account_filter_and_transfers(conn, book):
+    only2 = detect_recurring(conn, 12, [book.acc2.id], hoy=HOY)
+    assert [c.concept_key for c in only2] == ["seguro decesos"]  # el traspaso (transferencia) no
+    assert not any("traspaso" in c.concept_key for c in detect_recurring(conn, 12, hoy=HOY))
+    assert detect_recurring(conn, 12, [], hoy=HOY) == []
+
+
+def test_detect_recurring_exclusions(conn, book):
+    nf = next(c for c in detect_recurring(conn, 12, hoy=HOY) if c.concept_key.startswith("netflix"))
+    exclude_recurring(conn, nf.concept_key, nf.category_id)
+    exclude_recurring(conn, nf.concept_key, nf.category_id)  # idempotente
+    assert list_recurring_exclusions(conn) == {(nf.concept_key, nf.category_id)}
+    assert "netflix com amsterdam" not in {c.concept_key for c in detect_recurring(conn, 12, hoy=HOY)}
+    with_ex = {c.concept_key: c for c in detect_recurring(conn, 12, hoy=HOY, incluir_excluidos=True)}
+    assert with_ex["netflix com amsterdam"].excluded
+    assert not with_ex["alquiler piso ref"].excluded
+    include_recurring(conn, nf.concept_key, nf.category_id)
+    assert list_recurring_exclusions(conn) == set()
+    assert "netflix com amsterdam" in {c.concept_key for c in detect_recurring(conn, 12, hoy=HOY)}
+
+
+def test_recurring_exclusion_without_category(conn, book):
+    exclude_recurring(conn, "cajero", None)
+    exclude_recurring(conn, "cajero", None)
+    assert conn.execute("SELECT COUNT(*) FROM recurring_exclusions").fetchone()[0] == 1
+    include_recurring(conn, "cajero", None)
+    assert list_recurring_exclusions(conn) == set()
+
+
+def test_recurring_exclusion_cascades_with_category(conn, book):
+    cat = services.get_category_by_name(conn, "Suscripciones")
+    exclude_recurring(conn, "netflix com amsterdam", cat.id)
+    services.delete_category(conn, cat.id)
+    assert list_recurring_exclusions(conn) == set()
+
+
+def test_detect_recurring_weekly_and_annual(conn):
+    b = Book(conn)
+    for k in range(10):  # cada 7 días
+        b.add(date.fromordinal(date(2026, 10, 1).toordinal() + 7 * k), -350, f"CAFE DEL BARRIO {k}")
+    for year in (2024, 2025, 2026):
+        b.add(date(year, 3, 10), -48000 - (year - 2024) * 1000, "SEGURO COCHE ANUAL")
+    b.add(date(2026, 6, 1), -999, "UN SOLO CARGO")
+    b.add(date(2026, 7, 1), -999, "UN SOLO CARGO")  # solo 2 apariciones: no basta
+
+    weekly = {c.concept_key: c for c in detect_recurring(conn, 12, hoy=HOY)}
+    assert set(weekly) == {"cafe del barrio"}
+    cafe = weekly["cafe del barrio"]
+    assert cafe.periodicity == "semanal"
+    assert cafe.annual_cost_cents == 350 * 52 and cafe.monthly_cost_cents == round(350 * 52 / 12)
+    assert cafe.next_expected_date == "2026-12-10"  # último cargo 2026-12-03 + 7 días
+
+    # con 12 meses no hay apariciones anuales suficientes; con 36 sí
+    found = {c.concept_key: c for c in detect_recurring(conn, 36, hoy=HOY)}
+    seguro = found["seguro coche anual"]
+    assert seguro.periodicity == "anual" and seguro.occurrences == 3
+    assert seguro.annual_cost_cents == seguro.average_cents == 49000
+    assert seguro.monthly_cost_cents == round(49000 / 12)
+    assert seguro.next_expected_date == "2027-03-10" and seguro.price_increased is False  # +2,1 %
+
+
+def test_detect_recurring_rejects_irregular_amounts_and_intervals(conn):
+    b = Book(conn)
+    for d, c in [(date(2026, 8, 1), -1000), (date(2026, 9, 1), -2000), (date(2026, 10, 1), -3000),
+                 (date(2026, 11, 1), -1500)]:
+        b.add(d, c, "PRESTAMO VARIABLE")  # CV ≈ 0,4
+    for d in [date(2026, 8, 1), date(2026, 8, 20), date(2026, 11, 2), date(2026, 11, 3)]:
+        b.add(d, -1000, "CARGO IRREGULAR")  # importe fijo, intervalos 19, 74, 1
+    assert detect_recurring(conn, 12, hoy=HOY) == []
+
+
+# --------------------------------------------------------------- anomalías
+def test_detect_anomalies(conn, book):
+    a = detect_anomalies(conn, 2026, 12)
+    assert a.categories[0].name == "Compras"  # el televisor dispara la categoría
+    c = a.categories[0]
+    assert c.amount_cents == 72880 and c.mean_cents < 4000 and c.threshold_cents < 6000
+    assert c.excess_cents == c.amount_cents - c.mean_cents
+    names = {x.name for x in a.categories}
+    assert names.isdisjoint({"Vivienda", "Supermercado", "Deporte", "Sin categoría"})
+
+    assert [t.concept for t in a.transactions] == ["TELEVISOR MEDIAMARKT"]
+    tv = a.transactions[0]
+    assert (tv.amount_cents, tv.date, tv.category_name) == (69900, "2026-12-18", "Compras")
+    assert tv.ratio > 3 and tv.median_cents < 3500
+
+
+def test_detect_anomalies_quiet_month_and_short_history(conn, book):
+    q = detect_anomalies(conn, 2026, 11)
+    assert [x.name for x in q.categories] == []
+    assert q.transactions == []
+    # sin 3 meses de historial no se juzga
+    short = detect_anomalies(conn, 2025, 12)
+    assert short.categories == [] and short.transactions == []
+
+
+def test_detect_anomalies_account_filter(conn, book):
+    assert detect_anomalies(conn, 2026, 12, [book.acc2.id]).transactions == []
+    assert detect_anomalies(conn, 2026, 12, [book.acc.id]).transactions[0].amount_cents == 69900
+
+
+# ------------------------------------------------------------------ cierre
+def test_month_close_report(conn, book):
+    r = month_close_report(conn, 2026, 12)
+    assert (r.year, r.month) == (2026, 12)
+    assert r.summary == month_summary(conn, 2026, 12)
+    assert r.categories == spend_by_category(conn, "2026-12-01", "2026-12-31")
+    assert sum(c.amount_cents for c in r.previous_categories) == r.trend[-2].expenses_cents
+    assert r.nature.total_cents == r.summary.expenses_cents
+    assert r.top_concepts[0].concept == "TELEVISOR MEDIAMARKT" and len(r.top_concepts) <= 10
+    assert {c.concept_key for c in r.recurring} == {
+        "alquiler piso ref", "netflix com amsterdam", "gimnasio fitzone cuota trimestral",
+        "seguro decesos"}
+    assert r.recurring_monthly_cost_cents == sum(c.monthly_cost_cents for c in r.recurring)
+    assert r.anomalies.transactions[0].amount_cents == 69900
+    assert [t.month for t in r.trend] == [f"{y}-{m:02d}" for y, m in MONTHS[2:]]  # 12 meses
+    assert r.trend[-1].expenses_cents == 173369
+
+    only2 = month_close_report(conn, 2026, 12, [book.acc2.id])
+    assert only2.summary.expenses_cents == 2500
+    assert [c.concept_key for c in only2.recurring] == ["seguro decesos"]

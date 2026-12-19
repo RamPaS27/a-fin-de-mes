@@ -462,6 +462,43 @@
         <comment>Elegir color</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="36"/>
+        <source>Análisis</source>
+        <comment>Necesario</comment>
+        <extracomment>Naturalezas en que se reparte el gasto, en orden de presentación.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="37"/>
+        <source>Análisis</source>
+        <comment>Prescindible</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="38"/>
+        <source>Análisis</source>
+        <comment>Sin clasificar</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="39"/>
+        <source>Análisis</source>
+        <comment>Ingreso</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="40"/>
+        <source>Análisis</source>
+        <comment>Transferencia</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/common.py" line="46"/>
+        <source>Análisis</source>
+        <comment>Sin categoría</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AccountDialog</name>
