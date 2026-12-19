@@ -542,6 +542,35 @@
     </message>
 </context>
 <context>
+    <name>CategoryDelegate</name>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="382"/>
+        <source>Sin categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CategoryDialog</name>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="57"/>
+        <source>Asignar categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="59"/>
+        <source>Sin categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="61"/>
+        <source>Categoría para %n movimiento(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ConfirmPage</name>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="925"/>
@@ -953,14 +982,6 @@
     </message>
 </context>
 <context>
-    <name>MovimientosPage</name>
-    <message>
-        <location filename="../src/afm/ui/pages/movimientos.py" line="6"/>
-        <source>Movimientos</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>PlaceholderPage</name>
     <message>
         <location filename="../src/afm/ui/pages/base.py" line="17"/>
@@ -1123,10 +1144,134 @@
     </message>
 </context>
 <context>
+    <name>RawRowDialog</name>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="125"/>
+        <source>Fila original del banco</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="129"/>
+        <source>Columna</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="129"/>
+        <source>Valor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="138"/>
+        <source>Concepto original:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="140"/>
+        <source>Cerrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ReglasPage</name>
     <message>
         <location filename="../src/afm/ui/pages/reglas.py" line="6"/>
         <source>Reglas</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RuleDialog</name>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="47"/>
+        <source>Crear regla a partir de este movimiento</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="61"/>
+        <source>Cambiar el concepto a:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="63"/>
+        <source>Asignar la categoría:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="65"/>
+        <source>Añadir etiquetas:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="73"/>
+        <source>Elige…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="82"/>
+        <source>Aplicar a los movimientos anteriores marcados</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="86"/>
+        <source>Fecha</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="86"/>
+        <source>Concepto antes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="86"/>
+        <source>Concepto después</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="87"/>
+        <source>Categoría antes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="87"/>
+        <source>Categoría después</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="95"/>
+        <source>Nombre:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="96"/>
+        <source>Si el concepto original contiene:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="105"/>
+        <source>Crear regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="106"/>
+        <source>Cancelar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="132"/>
+        <source>Elegir…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/rule_dialog.py" line="194"/>
+        <source>La regla cambiaría %n movimiento(s) existente(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/rule_dialog.py" line="216"/>
+        <source>No se ha podido crear la regla</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1150,6 +1295,290 @@
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="393"/>
         <source>No se ha podido leer la hoja: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TagsDialog</name>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="76"/>
+        <source>Etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="86"/>
+        <source>Etiquetas para %n movimiento(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="90"/>
+        <source>No hay etiquetas. Créalas en «Categorías y etiquetas».</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="91"/>
+        <source>Añadir a las etiquetas que ya tienen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="92"/>
+        <source>Sustituir las etiquetas que ya tienen</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransactionsModel</name>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="133"/>
+        <source>Fecha</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="133"/>
+        <source>Cuenta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="133"/>
+        <source>Concepto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="133"/>
+        <source>Categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="134"/>
+        <source>Etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="134"/>
+        <source>Importe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="134"/>
+        <source>Saldo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="134"/>
+        <source>Notas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="135"/>
+        <source>R</source>
+        <comment>inicial de «regla», icono del concepto</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
+        <source>M</source>
+        <comment>inicial de «manual», icono del concepto</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="284"/>
+        <source>Cambiado por la regla «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="285"/>
+        <source>Cambiado por una regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="286"/>
+        <source>Cambiado manualmente</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="289"/>
+        <source>Concepto original: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="295"/>
+        <source>Categoría asignada por la regla «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="296"/>
+        <source>Categoría asignada por una regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="337"/>
+        <source>Sin categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransactionsPage</name>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="470"/>
+        <source>Movimientos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="487"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="694"/>
+        <source>Todo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="487"/>
+        <source>Este mes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="488"/>
+        <source>Mes anterior</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="489"/>
+        <source>Un mes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="489"/>
+        <source>Rango…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="507"/>
+        <source>Ingresos y gastos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="507"/>
+        <source>Solo ingresos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="508"/>
+        <source>Solo gastos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="511"/>
+        <source>Buscar en el concepto o las notas…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="513"/>
+        <source>Solo sin categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="514"/>
+        <source>Mostrar concepto original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="518"/>
+        <source>Periodo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="578"/>
+        <source>No se ha podido guardar el cambio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="599"/>
+        <source>Todas las cuentas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="603"/>
+        <source>Todas las categorías</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="605"/>
+        <source>Todas las etiquetas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/transactions.py" line="654"/>
+        <source>%n movimiento(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="655"/>
+        <source>Ingresos: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="656"/>
+        <source>Gastos: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="657"/>
+        <source>Balance: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="691"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="715"/>
+        <source>Restaurar original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="692"/>
+        <source>Concepto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="693"/>
+        <source>Categoría</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="697"/>
+        <source>Asignar categoría a la selección…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="698"/>
+        <source>Asignar categoría…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="699"/>
+        <source>Asignar etiquetas a la selección…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="700"/>
+        <source>Asignar etiquetas…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="702"/>
+        <source>Crear regla a partir de este movimiento…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="704"/>
+        <source>Ver fila original del banco</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="716"/>
+        <source>Se restaurarán también el concepto y la categoría, y se borrarán las notas. ¿Continuar?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1188,11 +1617,13 @@
     <name>dialog</name>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="29"/>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="33"/>
         <source>Aceptar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="30"/>
+        <location filename="../src/afm/ui/transaction_dialogs.py" line="34"/>
         <source>Cancelar</source>
         <translation type="unfinished"></translation>
     </message>

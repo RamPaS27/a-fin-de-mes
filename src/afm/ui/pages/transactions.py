@@ -1,0 +1,746 @@
+"""Página «Movimientos»: tabla con carga diferida, filtros, edición en línea y menú contextual."""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable, Iterable, Sequence
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QDate,
+    QEvent,
+    QLocale,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    QPoint,
+    QRect,
+    Qt,
+    QTimer,
+    Signal,
+)
+from PySide6.QtGui import QAction, QColor, QFontMetrics, QPainter
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDateEdit,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QSpinBox,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from afm.db import services, transactions
+from afm.db.connection import transaction as db_transaction
+from afm.db.models import Account, Category, Tag, Transaction, TransactionFilter, TransactionTotals
+from afm.i18n import format_date, format_money
+from afm.rules import engine
+from afm.ui import messages
+from afm.ui.dbaccess import open_db
+from afm.ui.icons import (
+    EXPENSE_COLOR,
+    INCOME_COLOR,
+    MUTED_COLOR,
+    badge_icon,
+    color_dot_icon,
+    contrast_text_color,
+)
+from afm.ui.rule_dialog import RuleDialog
+from afm.ui.transaction_dialogs import (
+    NO_CATEGORY,
+    CategoryDialog,
+    RawRowDialog,
+    TagsDialog,
+    fill_category_combo,
+)
+
+_ROOT = QModelIndex()
+TX_ROLE = Qt.UserRole + 1  # el `Transaction` completo de la fila
+
+COL_DATE, COL_ACCOUNT, COL_CONCEPT, COL_CATEGORY, COL_TAGS, COL_AMOUNT, COL_BALANCE, COL_NOTES = range(8)
+PAGE_SIZE = 200
+
+# Periodos del selector rápido.
+PERIOD_ALL, PERIOD_THIS_MONTH, PERIOD_LAST_MONTH, PERIOD_MONTH, PERIOD_RANGE = (
+    "all", "this_month", "last_month", "month", "range")
+
+
+# ------------------------------------------------------------------ periodos
+def month_range(year: int, month: int) -> tuple[str, str]:
+    """Primer y último día (ISO) de un mes."""
+    first = date(year, month, 1)
+    nxt = date(year + (month == 12), month % 12 + 1, 1)
+    return first.isoformat(), (nxt - timedelta(days=1)).isoformat()
+
+
+def period_range(kind: str, today: date, *, year: int | None = None, month: int | None = None,
+                 date_from: date | None = None, date_to: date | None = None
+                 ) -> tuple[str | None, str | None]:
+    """Rango (desde, hasta) ISO de un periodo; `(None, None)` es «todo»."""
+    if kind == PERIOD_THIS_MONTH:
+        return month_range(today.year, today.month)
+    if kind == PERIOD_LAST_MONTH:
+        last = today.replace(day=1) - timedelta(days=1)
+        return month_range(last.year, last.month)
+    if kind == PERIOD_MONTH and year and month:
+        return month_range(year, month)
+    if kind == PERIOD_RANGE:
+        return (date_from.isoformat() if date_from else None,
+                date_to.isoformat() if date_to else None)
+    return None, None
+
+
+# -------------------------------------------------------------------- modelo
+class TransactionsModel(QAbstractTableModel):
+    """Movimientos filtrados, cargados por páginas (`canFetchMore`/`fetchMore`).
+
+    Las ediciones se guardan con origen «manual» y solo recargan la fila editada: así la fila no
+    desaparece ni cambia de sitio aunque ya no cumpla el filtro, hasta el siguiente `reload`.
+    """
+
+    totals_changed = Signal()
+    edited = Signal()
+    failed = Signal(str)
+
+    def __init__(self, db_path: Path | str | None = None, parent: QObject | None = None,
+                 page_size: int = PAGE_SIZE) -> None:
+        super().__init__(parent)
+        self._db_path = db_path
+        self.page_size = page_size
+        self.show_original = False
+        self.filter = TransactionFilter()
+        self.rows: list[Transaction] = []
+        self.total = 0
+        self.totals = TransactionTotals(0, 0, 0)
+        self.accounts: dict[int, Account] = {}
+        self.categories: list[Category] = []
+        self.category_by_id: dict[int, Category] = {}
+        self.tags: list[Tag] = []
+        self.rule_names: dict[int, str] = {}
+        self._headers = [
+            self.tr("Fecha"), self.tr("Cuenta"), self.tr("Concepto"), self.tr("Categoría"),
+            self.tr("Etiquetas"), self.tr("Importe"), self.tr("Saldo"), self.tr("Notas")]
+        self._rule_icon = badge_icon(self.tr("R", "inicial de «regla», icono del concepto"),
+                                     "#1565C0")
+        self._manual_icon = badge_icon(self.tr("M", "inicial de «manual», icono del concepto"),
+                                       "#EF6C00")
+
+    # ------------------------------------------------------------- carga
+    def reload_reference(self) -> None:
+        """Cuentas, categorías, etiquetas y nombres de reglas (para mostrar y para los combos)."""
+        with open_db(self._db_path) as conn:
+            self.accounts = {a.id: a for a in services.list_accounts(conn)}
+            self.categories = services.list_categories(conn, include_archived=True)
+            self.tags = services.list_tags(conn)
+            self.rule_names = {r.id: r.name for r in services.list_rules(conn)}
+        self.category_by_id = {c.id: c for c in self.categories}
+
+    def set_filter(self, f: TransactionFilter) -> None:
+        self.filter = f
+        self.reload()
+
+    def reload(self) -> None:
+        """Vuelve a leer la primera página con el filtro actual y recalcula los totales."""
+        with open_db(self._db_path) as conn:
+            self.total = transactions.count_transactions(conn, self.filter)
+            self.totals = transactions.transaction_totals(conn, self.filter)
+            first = transactions.list_transactions(conn, self.filter, limit=self.page_size)
+        self.beginResetModel()
+        self.rows = first
+        self.endResetModel()
+        self.totals_changed.emit()
+
+    def canFetchMore(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> bool:
+        return not parent.isValid() and len(self.rows) < self.total
+
+    def fetchMore(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> None:
+        if not self.canFetchMore(parent):
+            return
+        with open_db(self._db_path) as conn:
+            more = transactions.list_transactions(
+                conn, self.filter, limit=self.page_size, offset=len(self.rows))
+        if not more:
+            self.total = len(self.rows)  # se borraron movimientos desde la última carga
+            return
+        first = len(self.rows)
+        self.beginInsertRows(QModelIndex(), first, first + len(more) - 1)
+        self.rows.extend(more)
+        self.endInsertRows()
+
+    def set_show_original(self, value: bool) -> None:
+        if value == self.show_original or not self.rows:
+            self.show_original = value
+            return
+        self.show_original = value
+        self.dataChanged.emit(self.index(0, COL_CONCEPT),
+                              self.index(len(self.rows) - 1, COL_CONCEPT))
+
+    # ------------------------------------------------------------ acceso
+    def transaction_at(self, row: int) -> Transaction:
+        return self.rows[row]
+
+    def row_of(self, tx_id: int) -> int | None:
+        return next((i for i, t in enumerate(self.rows) if t.id == tx_id), None)
+
+    def refresh_rows(self, tx_ids: Iterable[int]) -> None:
+        """Relee de la BD esas filas (ya cargadas) y recalcula los totales."""
+        wanted = {i for i in tx_ids if self.row_of(i) is not None}
+        if wanted:
+            with open_db(self._db_path) as conn:
+                fresh = {t.id: t for t in transactions.get_transactions(conn, list(wanted))}
+            for tx_id, tx in fresh.items():
+                row = self.row_of(tx_id)
+                if row is not None:
+                    self.rows[row] = tx
+                    self.dataChanged.emit(self.index(row, 0), self.index(row, len(self._headers) - 1))
+        with open_db(self._db_path) as conn:
+            self.totals = transactions.transaction_totals(conn, self.filter)
+        self.totals_changed.emit()
+
+    # ------------------------------------------------------------ edición
+    def _write(self, tx_ids: Sequence[int], action: Callable[[sqlite3.Connection], None]) -> bool:
+        try:
+            with open_db(self._db_path) as conn, db_transaction(conn):
+                action(conn)
+        except sqlite3.Error as e:
+            self.failed.emit(str(e))
+            return False
+        self.refresh_rows(tx_ids)
+        self.edited.emit()
+        return True
+
+    def set_concept(self, tx_id: int, text: str) -> bool:
+        """Concepto manual; vacío = volver al original (`update_transaction` lo resuelve)."""
+        return self._write([tx_id], lambda c: transactions.update_transaction(
+            c, tx_id, concept=text))
+
+    def set_notes(self, tx_id: int, text: str) -> bool:
+        return self._write([tx_id], lambda c: transactions.update_transaction(
+            c, tx_id, notes=text))
+
+    def set_category(self, tx_ids: Sequence[int], category_id: int | None) -> bool:
+        return self._write(tx_ids, lambda c: transactions.set_category_many(
+            c, tx_ids, category_id))
+
+    def set_tags(self, tx_ids: Sequence[int], tag_ids: Sequence[int], *, replace: bool = True
+                 ) -> bool:
+        return self._write(tx_ids, lambda c: transactions.set_tags_many(
+            c, tx_ids, tag_ids, replace=replace))
+
+    def revert(self, tx_ids: Sequence[int], fields: Sequence[str]) -> bool:
+        """«Restaurar original»: `concept`, `category` y/o `notes` (ver `engine.revert_to_original`)."""
+        def action(conn: sqlite3.Connection) -> None:
+            for tx_id in tx_ids:
+                engine.revert_to_original(tx_id, fields, conn=conn)
+
+        return self._write(tx_ids, action)
+
+    # -------------------------------------------------------------- Qt
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> int:
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> int:
+        return 0 if parent.isValid() else len(self._headers)
+
+    def headerData(self, section: int, orientation: Qt.Orientation,
+                   role: int = Qt.DisplayRole) -> Any:
+        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+            return self._headers[section]
+        if (orientation == Qt.Horizontal and role == Qt.TextAlignmentRole
+                and section in (COL_AMOUNT, COL_BALANCE)):
+            return int(Qt.AlignRight | Qt.AlignVCenter)
+        return None
+
+    def flags(self, index: QModelIndex | QPersistentModelIndex) -> Qt.ItemFlag:
+        base = Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        col = index.column()
+        if col in (COL_CATEGORY, COL_TAGS, COL_NOTES) or (
+                col == COL_CONCEPT and not self.show_original):
+            return base | Qt.ItemIsEditable
+        return base
+
+    def concept_modified(self, tx: Transaction) -> bool:
+        return tx.display_concept != tx.original_concept
+
+    def concept_origin_text(self, tx: Transaction) -> str:
+        """Frase sobre quién cambió el concepto (vacía si es el original)."""
+        if not self.concept_modified(tx):
+            return ""
+        if tx.concept_source == "rule":
+            name = self.rule_names.get(tx.concept_rule_id) if tx.concept_rule_id else None
+            if name:
+                return self.tr("Cambiado por la regla «{}»").format(name)
+            return self.tr("Cambiado por una regla")
+        return self.tr("Cambiado manualmente")
+
+    def _tooltip(self, tx: Transaction, col: int) -> str:
+        lines = [self.tr("Concepto original: {}").format(tx.original_concept)]
+        origin = self.concept_origin_text(tx)
+        if origin and col == COL_CONCEPT:
+            lines.append(origin)
+        if col == COL_CATEGORY and tx.category_source == "rule":
+            name = self.rule_names.get(tx.category_rule_id) if tx.category_rule_id else None
+            lines.append(self.tr("Categoría asignada por la regla «{}»").format(name)
+                         if name else self.tr("Categoría asignada por una regla"))
+        return "\n".join(lines)
+
+    def data(self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.DisplayRole) -> Any:
+        if not index.isValid() or not 0 <= index.row() < len(self.rows):
+            return None
+        tx, col = self.rows[index.row()], index.column()
+        if role == TX_ROLE:
+            return tx
+        if role == Qt.ToolTipRole:
+            return self._tooltip(tx, col)
+        if role == Qt.DisplayRole:
+            return self._display(tx, col)
+        if role == Qt.EditRole:
+            return {COL_CONCEPT: tx.display_concept, COL_NOTES: tx.notes or "",
+                    COL_CATEGORY: tx.category_id or NO_CATEGORY,
+                    COL_TAGS: [t.id for t in tx.tags]}.get(col)
+        if role == Qt.DecorationRole:
+            if col == COL_CATEGORY and tx.category_id in self.category_by_id:
+                return color_dot_icon(self.category_by_id[tx.category_id].color)
+            if col == COL_CONCEPT and not self.show_original and self.concept_modified(tx):
+                return self._rule_icon if tx.concept_source == "rule" else self._manual_icon
+        if role == Qt.TextAlignmentRole and col in (COL_AMOUNT, COL_BALANCE):
+            return int(Qt.AlignRight | Qt.AlignVCenter)
+        if role == Qt.ForegroundRole:
+            if col == COL_AMOUNT and tx.amount_cents:
+                return QColor(INCOME_COLOR if tx.amount_cents > 0 else EXPENSE_COLOR)
+            if col == COL_CATEGORY and tx.category_id not in self.category_by_id:
+                return QColor(MUTED_COLOR)
+        return None
+
+    def _display(self, tx: Transaction, col: int) -> str:
+        if col == COL_DATE:
+            return format_date(tx.op_date)
+        if col == COL_ACCOUNT:
+            acc = self.accounts.get(tx.account_id)
+            return acc.name if acc else ""
+        if col == COL_CONCEPT:
+            return tx.original_concept if self.show_original else tx.display_concept
+        if col == COL_CATEGORY:
+            cat = self.category_by_id.get(tx.category_id) if tx.category_id else None
+            return cat.name if cat else self.tr("Sin categoría")
+        if col == COL_TAGS:
+            return ", ".join(t.name for t in tx.tags)
+        if col == COL_AMOUNT:
+            return format_money(tx.amount_cents)
+        if col == COL_BALANCE:
+            return "" if tx.balance_cents is None else format_money(tx.balance_cents)
+        return tx.notes or ""
+
+    def setData(self, index: QModelIndex | QPersistentModelIndex, value: Any,
+                role: int = Qt.EditRole) -> bool:
+        if role != Qt.EditRole or not index.isValid():
+            return False
+        tx, col = self.rows[index.row()], index.column()
+        if col == COL_CONCEPT and not self.show_original:
+            text = str(value or "").strip()
+            if text == tx.display_concept:
+                return False
+            return self.set_concept(tx.id, text)
+        if col == COL_NOTES:
+            text = str(value or "").strip()
+            return False if text == (tx.notes or "") else self.set_notes(tx.id, text)
+        if col == COL_CATEGORY:
+            cid = None if value in (None, NO_CATEGORY) else int(value)
+            return False if cid == tx.category_id else self.set_category([tx.id], cid)
+        if col == COL_TAGS:
+            return self.set_tags([tx.id], list(value), replace=True)
+        return False
+
+
+# ----------------------------------------------------------------- delegados
+class CategoryDelegate(QStyledItemDelegate):
+    """Edita la categoría con un desplegable con el color de cada una."""
+
+    def __init__(self, model: TransactionsModel, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._model = model
+
+    def createEditor(self, parent: QWidget, option: QStyleOptionViewItem,
+                     index: QModelIndex | QPersistentModelIndex) -> QWidget:
+        combo = QComboBox(parent)
+        cats = [c for c in self._model.categories if not c.archived]
+        current = index.data(Qt.EditRole)
+        if current and current not in {c.id for c in cats} and current in self._model.category_by_id:
+            cats.append(self._model.category_by_id[current])  # archivada pero en uso
+        fill_category_combo(combo, cats, empty_text=self.tr("Sin categoría"),
+                            current_id=current or None)
+        combo.activated.connect(lambda _i: self._finish(combo))
+        QTimer.singleShot(0, combo.showPopup)
+        return combo
+
+    def _finish(self, combo: QComboBox) -> None:
+        self.commitData.emit(combo)
+        self.closeEditor.emit(combo)
+
+    def setEditorData(self, editor: QWidget, index: QModelIndex | QPersistentModelIndex) -> None:
+        idx = editor.findData(index.data(Qt.EditRole) or NO_CATEGORY)  # type: ignore[attr-defined]
+        editor.setCurrentIndex(max(idx, 0))  # type: ignore[attr-defined]
+
+    def setModelData(self, editor: QWidget, model: Any, index: QModelIndex) -> None:
+        model.setData(index, editor.currentData(), Qt.EditRole)  # type: ignore[attr-defined]
+
+
+class TagsDelegate(QStyledItemDelegate):
+    """Dibuja las etiquetas como «chips» de color."""
+
+    PAD_X, GAP, MARGIN = 6, 4, 2
+
+    def _chips(self, tx: Transaction, fm: QFontMetrics) -> list[tuple[str, str, int]]:
+        return [(t.name, t.color, fm.horizontalAdvance(t.name) + 2 * self.PAD_X) for t in tx.tags]
+
+    def sizeHint(self, option: QStyleOptionViewItem,
+                 index: QModelIndex | QPersistentModelIndex):  # type: ignore[no-untyped-def]
+        size = super().sizeHint(option, index)
+        tx = index.data(TX_ROLE)
+        if tx is not None:
+            chips = self._chips(tx, option.fontMetrics)
+            size.setWidth(sum(w + self.GAP for *_, w in chips) + 2 * self.MARGIN)
+        return size
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
+              index: QModelIndex | QPersistentModelIndex) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        style.drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        tx = index.data(TX_ROLE)
+        if tx is None:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        fm = option.fontMetrics
+        x, h = option.rect.left() + self.MARGIN, fm.height() + 4
+        y = option.rect.top() + (option.rect.height() - h) // 2
+        for name, color, width in self._chips(tx, fm):
+            if x + width > option.rect.right():
+                painter.setPen(option.palette.text().color())
+                painter.drawText(QRect(x, y, option.rect.right() - x, h),
+                                 Qt.AlignLeft | Qt.AlignVCenter, "…")
+                break
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(color))
+            painter.drawRoundedRect(QRect(x, y, width, h), 7, 7)
+            painter.setPen(contrast_text_color(color))
+            painter.drawText(QRect(x, y, width, h), Qt.AlignCenter, name)
+            x += width + self.GAP
+        painter.restore()
+
+
+class TransactionsView(QTableView):
+    """Tabla que avisa (en vez de abrir un editor en línea) al editar las etiquetas."""
+
+    tags_edit_requested = Signal(QModelIndex)
+
+    def edit(self, index: QModelIndex | QPersistentModelIndex, trigger: Any = None,
+             event: QEvent | None = None) -> bool:
+        """`edit(index)` (un argumento) es el slot público; con tres, el virtual de Qt."""
+        if index.isValid() and index.column() == COL_TAGS and (
+                trigger is None or trigger == QAbstractItemView.AllEditTriggers
+                or bool(trigger & self.editTriggers())):
+            self.tags_edit_requested.emit(QModelIndex(index))
+            return False
+        if trigger is None:
+            return super().edit(index)
+        return super().edit(index, trigger, event)  # type: ignore[arg-type]
+
+
+# -------------------------------------------------------------------- página
+class TransactionsPage(QWidget):
+    def __init__(self, db_path: Path | str | None = None, *,
+                 today: Callable[[], date] = date.today, page_size: int = PAGE_SIZE) -> None:
+        super().__init__()
+        self.title = self.tr("Movimientos")
+        self._db_path = db_path
+        self._today = today
+        self._building = True
+
+        heading = QLabel(self.title)
+        font = heading.font()
+        font.setPointSize(font.pointSize() + 6)
+        font.setBold(True)
+        heading.setFont(font)
+
+        self.model = TransactionsModel(db_path, self, page_size)
+        self.model.reload_reference()
+
+        # --- filtros
+        t = self._today()
+        self.period_combo = QComboBox()
+        for label, kind in ((self.tr("Todo"), PERIOD_ALL), (self.tr("Este mes"), PERIOD_THIS_MONTH),
+                            (self.tr("Mes anterior"), PERIOD_LAST_MONTH),
+                            (self.tr("Un mes…"), PERIOD_MONTH), (self.tr("Rango…"), PERIOD_RANGE)):
+            self.period_combo.addItem(label, kind)
+        self.month_combo = QComboBox()
+        for m in range(1, 13):
+            name = QLocale().monthName(m, QLocale.LongFormat)
+            self.month_combo.addItem(name[:1].upper() + name[1:], m)
+        self.month_combo.setCurrentIndex(t.month - 1)
+        self.year_spin = QSpinBox()
+        self.year_spin.setRange(1990, 2100)
+        self.year_spin.setValue(t.year)
+        self.from_edit = QDateEdit(QDate(t.year, t.month, 1))
+        self.to_edit = QDateEdit(QDate(t.year, t.month, t.day))
+        for e in (self.from_edit, self.to_edit):
+            e.setCalendarPopup(True)
+        self.account_combo = QComboBox()
+        self.category_combo = QComboBox()
+        self.tag_combo = QComboBox()
+        self.kind_combo = QComboBox()
+        for label, kind in ((self.tr("Ingresos y gastos"), None), (self.tr("Solo ingresos"), "income"),
+                            (self.tr("Solo gastos"), "expense")):
+            self.kind_combo.addItem(label, kind)
+        self.search_edit = QLineEdit()
+        self.search_edit.setPlaceholderText(self.tr("Buscar en el concepto o las notas…"))
+        self.search_edit.setClearButtonEnabled(True)
+        self.uncategorized_check = QCheckBox(self.tr("Solo sin categoría"))
+        self.original_check = QCheckBox(self.tr("Mostrar concepto original"))
+        self._fill_filter_combos()
+
+        row1 = QHBoxLayout()
+        for w in (QLabel(self.tr("Periodo:")), self.period_combo, self.month_combo,
+                  self.year_spin, self.from_edit, self.to_edit, self.account_combo,
+                  self.category_combo, self.tag_combo, self.kind_combo):
+            row1.addWidget(w)
+        row1.addStretch(1)
+        row2 = QHBoxLayout()
+        row2.addWidget(self.search_edit, 1)
+        row2.addWidget(self.uncategorized_check)
+        row2.addWidget(self.original_check)
+
+        # --- tabla
+        self.table = TransactionsView()
+        self.table.setModel(self.model)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setItemDelegateForColumn(COL_CATEGORY, CategoryDelegate(self.model, self.table))
+        self.table.setItemDelegateForColumn(COL_TAGS, TagsDelegate(self.table))
+        self._set_initial_widths()
+
+        # --- barra inferior
+        self.count_label = QLabel()
+        self.income_label = QLabel()
+        self.expense_label = QLabel()
+        self.balance_label = QLabel()
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.count_label)
+        bottom.addStretch(1)
+        for w in (self.income_label, self.expense_label, self.balance_label):
+            w.setStyleSheet("font-weight: bold;")
+            bottom.addWidget(w)
+            bottom.addSpacing(16)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(heading)
+        layout.addLayout(row1)
+        layout.addLayout(row2)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(bottom)
+
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(250)
+        self._search_timer.timeout.connect(self.reload)
+        for combo in (self.period_combo, self.month_combo, self.account_combo,
+                      self.category_combo, self.tag_combo, self.kind_combo):
+            combo.currentIndexChanged.connect(self._filters_changed)
+        self.year_spin.valueChanged.connect(self._filters_changed)
+        self.from_edit.dateChanged.connect(self._filters_changed)
+        self.to_edit.dateChanged.connect(self._filters_changed)
+        self.uncategorized_check.toggled.connect(self._filters_changed)
+        self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
+        self.original_check.toggled.connect(self.model.set_show_original)
+        self.model.totals_changed.connect(self._update_totals)
+        self.model.failed.connect(
+            lambda text: messages.warn(self, self.tr("No se ha podido guardar el cambio"), text))
+        self.table.customContextMenuRequested.connect(self._show_context_menu)
+        self.table.tags_edit_requested.connect(lambda idx: self.edit_tags([idx.row()]))
+        self.table.verticalScrollBar().valueChanged.connect(self._maybe_fetch_more)
+
+        self._building = False
+        self._update_filter_visibility()
+        self.reload()
+
+    # ---------------------------------------------------------- filtros
+    def _set_initial_widths(self) -> None:
+        for col, w in ((COL_DATE, 90), (COL_ACCOUNT, 120), (COL_CONCEPT, 340), (COL_CATEGORY, 140),
+                       (COL_TAGS, 160), (COL_AMOUNT, 100), (COL_BALANCE, 100)):
+            self.table.setColumnWidth(col, w)
+
+    def _fill_filter_combos(self) -> None:
+        """(Re)crea los desplegables de cuenta, categoría y etiqueta conservando la elección."""
+        prev = (self.account_combo.currentData(), self.category_combo.currentData(),
+                self.tag_combo.currentData())
+        self._building, was = True, getattr(self, "_building", False)
+        self.account_combo.clear()
+        self.account_combo.addItem(self.tr("Todas las cuentas"), None)
+        for a in self.model.accounts.values():
+            self.account_combo.addItem(a.name, a.id)
+        fill_category_combo(self.category_combo, self.model.categories,
+                            empty_text=self.tr("Todas las categorías"), current_id=prev[1])
+        self.tag_combo.clear()
+        self.tag_combo.addItem(self.tr("Todas las etiquetas"), None)
+        for g in self.model.tags:
+            self.tag_combo.addItem(color_dot_icon(g.color), g.name, g.id)
+        for combo, value in ((self.account_combo, prev[0]), (self.tag_combo, prev[2])):
+            combo.setCurrentIndex(max(combo.findData(value), 0))
+        self._building = was
+
+    def _filters_changed(self, *_args: Any) -> None:
+        if self._building:
+            return
+        self.category_combo.setEnabled(not self.uncategorized_check.isChecked())
+        self._update_filter_visibility()
+        self.reload()
+
+    def _update_filter_visibility(self) -> None:
+        kind = self.period_combo.currentData()
+        for w in (self.month_combo, self.year_spin):
+            w.setVisible(kind == PERIOD_MONTH)
+        for w in (self.from_edit, self.to_edit):
+            w.setVisible(kind == PERIOD_RANGE)
+
+    def current_filter(self) -> TransactionFilter:
+        d_from, d_to = period_range(
+            self.period_combo.currentData(), self._today(),
+            year=self.year_spin.value(), month=self.month_combo.currentData(),
+            date_from=self.from_edit.date().toPython(), date_to=self.to_edit.date().toPython())
+        cat = self.category_combo.currentData()
+        return TransactionFilter(
+            date_from=d_from, date_to=d_to, account_id=self.account_combo.currentData(),
+            category_id=None if cat in (None, NO_CATEGORY) else cat,
+            uncategorized=self.uncategorized_check.isChecked(),
+            tag_id=self.tag_combo.currentData(), text=self.search_edit.text().strip() or None,
+            kind=self.kind_combo.currentData())
+
+    def reload(self) -> None:
+        """Aplica los filtros actuales y vuelve a cargar la tabla."""
+        self._search_timer.stop()
+        self.model.set_filter(self.current_filter())
+
+    def showEvent(self, event: QEvent) -> None:  # type: ignore[override]
+        super().showEvent(event)
+        if not self._building:
+            self.model.reload_reference()  # otras páginas pueden haber cambiado datos
+            self._fill_filter_combos()
+            self.reload()
+
+    # --------------------------------------------------------- totales
+    def _update_totals(self) -> None:
+        tot = self.model.totals
+        self.count_label.setText(self.tr("%n movimiento(s)", "", tot.count))
+        self.income_label.setText(self.tr("Ingresos: {}").format(format_money(tot.income_cents)))
+        self.expense_label.setText(self.tr("Gastos: {}").format(format_money(tot.expense_cents)))
+        self.balance_label.setText(self.tr("Balance: {}").format(format_money(tot.balance_cents)))
+        for label, cents in ((self.income_label, tot.income_cents),
+                             (self.expense_label, tot.expense_cents),
+                             (self.balance_label, tot.balance_cents)):
+            color = INCOME_COLOR if cents > 0 else EXPENSE_COLOR if cents < 0 else MUTED_COLOR
+            label.setStyleSheet(f"font-weight: bold; color: {color};")
+
+    def _maybe_fetch_more(self, value: int) -> None:
+        bar = self.table.verticalScrollBar()
+        slack = 3 * max(self.table.verticalHeader().defaultSectionSize(), 1)
+        if value >= bar.maximum() - slack and self.model.canFetchMore():
+            self.model.fetchMore()
+
+    # --------------------------------------------------------- selección
+    def selected_rows(self) -> list[int]:
+        return sorted({i.row() for i in self.table.selectionModel().selectedRows()})
+
+    def _selected_ids(self, rows: Sequence[int]) -> list[int]:
+        return [self.model.transaction_at(r).id for r in rows]
+
+    # ---------------------------------------------------- menú contextual
+    def _show_context_menu(self, pos: QPoint) -> None:
+        index = self.table.indexAt(pos)
+        if index.isValid() and index.row() not in self.selected_rows():
+            self.table.selectRow(index.row())
+        menu = self.build_context_menu(self.selected_rows())
+        if menu is not None:
+            menu.exec(self.table.viewport().mapToGlobal(pos))
+
+    def build_context_menu(self, rows: Sequence[int]) -> QMenu | None:
+        if not rows:
+            return None
+        menu = QMenu(self)
+        many = len(rows) > 1
+        restore = menu.addMenu(self.tr("Restaurar original"))
+        for text, fields in ((self.tr("Concepto"), ["concept"]),
+                             (self.tr("Categoría"), ["category"]),
+                             (self.tr("Todo"), ["concept", "category", "notes"])):
+            restore.addAction(text, lambda f=fields: self.restore_original(rows, f))
+        menu.addSeparator()
+        menu.addAction(self.tr("Asignar categoría a la selección…") if many
+                       else self.tr("Asignar categoría…"), lambda: self.assign_category(rows))
+        menu.addAction(self.tr("Asignar etiquetas a la selección…") if many
+                       else self.tr("Asignar etiquetas…"), lambda: self.edit_tags(rows))
+        menu.addSeparator()
+        rule: QAction = menu.addAction(self.tr("Crear regla a partir de este movimiento…"),
+                                       lambda: self.create_rule(rows[0]))
+        raw: QAction = menu.addAction(self.tr("Ver fila original del banco"),
+                                      lambda: self.show_raw_row(rows[0]))
+        rule.setEnabled(not many)
+        raw.setEnabled(not many)
+        return menu
+
+    # --------------------------------------------------------- acciones
+    def restore_original(self, rows: Sequence[int], fields: Sequence[str]) -> None:
+        ids = self._selected_ids(rows)
+        has_notes = any(self.model.transaction_at(r).notes for r in rows)
+        if "notes" in fields and has_notes and not messages.confirm(
+                self, self.tr("Restaurar original"),
+                self.tr("Se restaurarán también el concepto y la categoría, y se borrarán "
+                        "las notas. ¿Continuar?")):
+            return
+        self.model.revert(ids, fields)
+
+    def assign_category(self, rows: Sequence[int]) -> None:
+        dlg = CategoryDialog([c for c in self.model.categories if not c.archived], len(rows), self)
+        if dlg.exec() == QDialog.Accepted:
+            self.model.set_category(self._selected_ids(rows), dlg.category_id())
+
+    def edit_tags(self, rows: Sequence[int]) -> None:
+        """Diálogo de selección múltiple. Una fila: edita sus etiquetas; varias: añade o sustituye."""
+        if not rows:
+            return
+        bulk = len(rows) > 1
+        current = [] if bulk else [t.id for t in self.model.transaction_at(rows[0]).tags]
+        dlg = TagsDialog(self.model.tags, current, len(rows), self, bulk=bulk)
+        if dlg.exec() == QDialog.Accepted:
+            self.model.set_tags(self._selected_ids(rows), dlg.selected_ids(),
+                                replace=(not bulk) or dlg.replace())
+
+    def create_rule(self, row: int) -> None:
+        """Abre el diálogo de regla con la propuesta de `suggest_rule_from_transaction`."""
+        tx = self.model.transaction_at(row)
+        dlg = RuleDialog(tx, self._db_path, self)
+        if dlg.exec() == QDialog.Accepted:
+            self.model.reload_reference()  # hay una regla nueva (sus nombres salen en los tooltips)
+            self.model.refresh_rows([t.id for t in self.model.rows])
+
+    def show_raw_row(self, row: int) -> None:
+        RawRowDialog(self.model.transaction_at(row), self).exec()

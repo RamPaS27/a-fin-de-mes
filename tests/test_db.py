@@ -12,8 +12,11 @@ from afm.db.transactions import (
     insert_transaction,
     insert_transactions,
     list_transactions,
+    set_category_many,
+    set_tags_many,
     set_transaction_tags,
     sum_amount_cents,
+    transaction_totals,
     update_transaction,
 )
 
@@ -145,6 +148,43 @@ def test_filters(conn):
     assert sum_amount_cents(conn, TransactionFilter(account_id=acc.id)) == -1800
     got = list_transactions(conn, limit=2)
     assert [t.id for t in got] == [t3, t2] and got[1].tags[0].name == "viaje"
+
+
+def test_kind_filter_and_totals(conn):
+    acc, imp = _setup(conn)
+    insert_transaction(conn, _tx(acc, imp, "1", "Nómina", "2026-01-01", 150000))
+    insert_transaction(conn, _tx(acc, imp, "2", "Luz", "2026-01-02", -6430))
+    insert_transaction(conn, _tx(acc, imp, "3", "Súper", "2026-01-03", -4215))
+    insert_transaction(conn, _tx(acc, imp, "4", "Cero", "2026-01-04", 0))
+
+    def concepts(**kw):
+        return {t.original_concept for t in list_transactions(conn, TransactionFilter(**kw))}
+
+    assert concepts(kind="income") == {"Nómina"}
+    assert concepts(kind="expense") == {"Luz", "Súper"}
+    with pytest.raises(ValueError):
+        concepts(kind="otro")
+    t = transaction_totals(conn)
+    assert (t.count, t.income_cents, t.expense_cents, t.balance_cents) == (4, 150000, -10645, 139355)
+    t = transaction_totals(conn, TransactionFilter(date_from="2026-01-02", kind="expense"))
+    assert (t.count, t.income_cents, t.expense_cents) == (2, 0, -10645)
+    assert transaction_totals(conn, TransactionFilter(text="nada")).count == 0
+
+
+def test_bulk_category_and_tags(conn):
+    acc, imp = _setup(conn)
+    ids = [insert_transaction(conn, _tx(acc, imp, str(i))) for i in range(3)]
+    ocio = services.get_category_by_name(conn, "Ocio")
+    a, b = services.create_tag(conn, "a"), services.create_tag(conn, "b")
+    set_category_many(conn, ids[:2], ocio.id)
+    got = {t.id: t for t in list_transactions(conn)}
+    assert [(got[i].category_id, got[i].category_source) for i in ids] == [
+        (ocio.id, "manual"), (ocio.id, "manual"), (None, "none")]
+    set_tags_many(conn, ids[:2], [a.id])
+    set_tags_many(conn, ids[:1], [b.id])  # añade
+    assert [[g.name for g in get_transaction(conn, i).tags] for i in ids] == [["a", "b"], ["a"], []]
+    set_tags_many(conn, ids, [b.id], replace=True)
+    assert [[g.name for g in get_transaction(conn, i).tags] for i in ids] == [["b"]] * 3
 
 
 def test_cascade_delete_import_and_category_set_null(conn):

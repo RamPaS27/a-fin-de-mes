@@ -179,3 +179,17 @@ class TransactionFilter:
     uncategorized: bool = False
     tag_id: int | None = None
     text: str | None = None
+    kind: str | None = None  # 'income' (importe > 0), 'expense' (importe < 0) o None (todos)
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionTotals:
+    """Suma de los movimientos de un filtro. `expense` es negativo (suma de los importes < 0)."""
+
+    count: int
+    income_cents: int
+    expense_cents: int
+
+    @property
+    def balance_cents(self) -> int:
+        return self.income_cents + self.expense_cents

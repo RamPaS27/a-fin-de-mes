@@ -9,7 +9,13 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from afm.db.connection import fold, transaction
-from afm.db.models import NewTransaction, TagRef, Transaction, TransactionFilter
+from afm.db.models import (
+    NewTransaction,
+    TagRef,
+    Transaction,
+    TransactionFilter,
+    TransactionTotals,
+)
 
 
 class _Unset:
@@ -73,6 +79,12 @@ def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
     elif f.category_id is not None:
         cl.append("t.category_id = ?")
         args.append(f.category_id)
+    if f.kind == "income":
+        cl.append("t.amount_cents > 0")
+    elif f.kind == "expense":
+        cl.append("t.amount_cents < 0")
+    elif f.kind is not None:
+        raise ValueError(f"kind inválido: {f.kind!r}")
     if f.tag_id is not None:
         cl.append("EXISTS (SELECT 1 FROM transaction_tags tt "
                   "WHERE tt.transaction_id = t.id AND tt.tag_id = ?)")
@@ -126,6 +138,18 @@ def sum_amount_cents(conn: sqlite3.Connection, f: TransactionFilter | None = Non
     where, args = _where(f or TransactionFilter())
     return conn.execute(f"SELECT COALESCE(SUM(t.amount_cents), 0) FROM v_transactions t{where}",
                         args).fetchone()[0]
+
+
+def transaction_totals(conn: sqlite3.Connection,
+                       f: TransactionFilter | None = None) -> TransactionTotals:
+    """Número de movimientos y suma de ingresos y de gastos de un filtro."""
+    where, args = _where(f or TransactionFilter())
+    r = conn.execute(
+        "SELECT COUNT(*), "
+        "COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0), "
+        "COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN t.amount_cents END), 0) "
+        f"FROM v_transactions t{where}", args).fetchone()
+    return TransactionTotals(r[0], r[1], r[2])
 
 
 def get_transactions(conn: sqlite3.Connection, ids: Sequence[int] | None = None) -> list[Transaction]:
@@ -188,6 +212,27 @@ def set_transaction_tags(conn: sqlite3.Connection, tx_id: int, tag_ids: Sequence
         conn.executemany(
             "INSERT INTO transaction_tags (transaction_id, tag_id, source) VALUES (?,?,?)",
             [(tx_id, t, source) for t in dict.fromkeys(tag_ids)])
+
+
+def set_category_many(conn: sqlite3.Connection, tx_ids: Iterable[int],
+                      category_id: int | None) -> None:
+    """Asigna (origen manual) la misma categoría a varios movimientos, de forma atómica."""
+    with transaction(conn):
+        for tx_id in dict.fromkeys(tx_ids):
+            update_transaction(conn, tx_id, category_id=category_id)
+
+
+def set_tags_many(conn: sqlite3.Connection, tx_ids: Iterable[int], tag_ids: Sequence[int], *,
+                  replace: bool = False) -> None:
+    """Etiqueta varios movimientos (origen manual): añade `tag_ids` a las que ya tienen o,
+    con `replace`, las sustituye. Atómico."""
+    with transaction(conn):
+        for tx_id in dict.fromkeys(tx_ids):
+            if replace:
+                set_transaction_tags(conn, tx_id, tag_ids)
+            else:
+                for tag_id in dict.fromkeys(tag_ids):
+                    add_transaction_tag(conn, tx_id, tag_id)
 
 
 def add_transaction_tag(conn: sqlite3.Connection, tx_id: int, tag_id: int,

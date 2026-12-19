@@ -1,0 +1,611 @@
+"""Página «Movimientos»: filtros, carga diferida, edición en línea, restaurar y crear regla."""
+import json
+from datetime import date
+
+import pytest
+from PySide6.QtCore import QDate, Qt
+from PySide6.QtWidgets import QDialog, QLineEdit
+
+from afm.db import services
+from afm.db.connection import connect
+from afm.db.models import NewTransaction
+from afm.db.transactions import get_transaction, insert_transaction, set_transaction_tags
+from afm.i18n import format_date
+from afm.rules import engine
+from afm.ui import messages
+from afm.ui.pages.transactions import (
+    COL_ACCOUNT,
+    COL_AMOUNT,
+    COL_BALANCE,
+    COL_CATEGORY,
+    COL_CONCEPT,
+    COL_DATE,
+    COL_NOTES,
+    COL_TAGS,
+    TX_ROLE,
+    TransactionsModel,
+    TransactionsPage,
+    month_range,
+    period_range,
+)
+from afm.ui.rule_dialog import RuleDialog
+from afm.ui.transaction_dialogs import CategoryDialog, RawRowDialog, TagsDialog
+
+TODAY = date(2024, 11, 15)
+
+MERCADONA = "COMPRA TARJ. 5402XXXXXXXX1234 MERCADONA VALENCIA"
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    return tmp_path / "afm.sqlite"
+
+
+@pytest.fixture
+def conn(db_path):
+    c = connect(db_path)
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def data(conn):
+    """Dos cuentas y movimientos de octubre y noviembre de 2024."""
+    a1 = services.create_account(conn, "Corriente")
+    a2 = services.create_account(conn, "Ahorro")
+    i1 = services.create_import(conn, account_id=a1.id, filename="a.csv", file_sha256="1")
+    i2 = services.create_import(conn, account_id=a2.id, filename="b.csv", file_sha256="2")
+    n = 0
+
+    def add(acc, imp, d, cents, concept, balance=None, raw=None):
+        nonlocal n
+        n += 1
+        return insert_transaction(conn, NewTransaction(
+            acc.id, imp.id, d, cents, concept, json.dumps(raw or {"Concepto": concept}),
+            f"k{n}", balance_cents=balance))
+
+    ids = {
+        "nomina": add(a1, i1, "2024-10-01", 185000, "Nómina octubre", 285000),
+        "luz": add(a1, i1, "2024-10-02", -6430, "Recibo luz Iberdrola", 278570),
+        "merca1": add(a1, i1, "2024-10-20", -4215, MERCADONA, 274355,
+                      {"Fecha": "20/10/2024", "Concepto": MERCADONA, "Importe": "-42,15"}),
+        "merca2": add(a1, i1, "2024-11-03", -3890, MERCADONA.replace("1234", "5678")),
+        "cine": add(a2, i2, "2024-11-05", -1200, "Cine Yelmo"),
+        "nomina2": add(a1, i1, "2024-11-01", 190000, "Nómina noviembre"),
+    }
+    cats = {c.name: c.id for c in services.list_categories(conn)}
+    return ids, cats, (a1.id, a2.id)
+
+
+@pytest.fixture
+def page(qtbot, db_path, data):
+    p = TransactionsPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    return p
+
+
+def concepts(page):
+    m = page.model
+    return [m.index(r, COL_CONCEPT).data() for r in range(m.rowCount())]
+
+
+def idx(page, tx_id, col):
+    return page.model.index(page.model.row_of(tx_id), col)
+
+
+def choose(combo, text):
+    combo.setCurrentIndex(combo.findText(text))
+    assert combo.currentText() == text
+
+
+# ----------------------------------------------------------------- periodos
+def test_period_helpers():
+    assert month_range(2024, 2) == ("2024-02-01", "2024-02-29")
+    assert month_range(2024, 12) == ("2024-12-01", "2024-12-31")
+    assert period_range("this_month", TODAY) == ("2024-11-01", "2024-11-30")
+    assert period_range("last_month", TODAY) == ("2024-10-01", "2024-10-31")
+    assert period_range("last_month", date(2025, 1, 10)) == ("2024-12-01", "2024-12-31")
+    assert period_range("month", TODAY, year=2023, month=6) == ("2023-06-01", "2023-06-30")
+    assert period_range("range", TODAY, date_from=date(2024, 1, 2)) == ("2024-01-02", None)
+    assert period_range("all", TODAY) == (None, None)
+
+
+# ------------------------------------------------------------------ columnas
+def test_columns_and_formatting(page, data):
+    ids, _cats, (_a1, _a2) = data
+    m = page.model
+    assert [m.headerData(c, Qt.Horizontal) for c in range(m.columnCount())] == [
+        "Fecha", "Cuenta", "Concepto", "Categoría", "Etiquetas", "Importe", "Saldo", "Notas"]
+    # más reciente primero
+    assert m.transaction_at(0).id == ids["cine"]
+    assert m.index(0, COL_DATE).data() == format_date("2024-11-05")
+    row = m.row_of(ids["nomina"])
+    assert m.index(row, COL_ACCOUNT).data() == "Corriente"
+    assert m.index(row, COL_AMOUNT).data() == "1.850,00\u00a0€"
+    assert m.index(row, COL_BALANCE).data() == "2.850,00\u00a0€"
+    assert m.index(m.row_of(ids["cine"]), COL_BALANCE).data() == ""
+    assert m.index(row, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == "#2E7D32"
+    luz = m.row_of(ids["luz"])
+    assert m.index(luz, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == "#C62828"
+    assert m.index(luz, COL_CATEGORY).data() == "Sin categoría"
+
+
+def test_category_dot_and_tag_chips(page, conn, data):
+    ids, cats, _ = data
+    tag = services.create_tag(conn, "viaje", color="#112233")
+    services.create_tag(conn, "casa")
+    set_transaction_tags(conn, ids["cine"], [tag.id])
+    conn.execute("UPDATE transactions SET category_id = ?, category_source = 'manual' WHERE id = ?",
+                 (cats["Ocio"], ids["cine"]))
+    page.model.reload_reference()
+    page.reload()
+    cat_idx = idx(page, ids["cine"], COL_CATEGORY)
+    assert cat_idx.data() == "Ocio"
+    assert not cat_idx.data(Qt.DecorationRole).isNull()
+    assert idx(page, ids["cine"], COL_TAGS).data() == "viaje"
+    tx = idx(page, ids["cine"], COL_TAGS).data(TX_ROLE)
+    assert [(t.name, t.color) for t in tx.tags] == [("viaje", "#112233")]
+    # el delegado de etiquetas se puede pintar sin fallar
+    pix = page.table.grab()
+    assert not pix.isNull()
+
+
+# ------------------------------------------------------------------ filtros
+def test_filter_period(page):
+    assert page.model.total == 6 and page.count_label.text() == "6 movimiento(s)"
+    choose(page.period_combo, "Este mes")
+    assert sorted(concepts(page)) == sorted(
+        [MERCADONA.replace("1234", "5678"), "Cine Yelmo", "Nómina noviembre"])
+    choose(page.period_combo, "Mes anterior")
+    assert page.model.total == 3
+    choose(page.period_combo, "Un mes…")
+    assert page.month_combo.isVisible() and page.year_spin.isVisible()
+    page.month_combo.setCurrentIndex(9)  # octubre
+    page.year_spin.setValue(2024)
+    assert page.model.total == 3
+    page.year_spin.setValue(2023)
+    assert page.model.total == 0
+    page.year_spin.setValue(2024)
+    page.month_combo.setCurrentIndex(10)
+    assert page.model.total == 3
+    choose(page.period_combo, "Rango…")
+    assert page.from_edit.isVisible() and not page.month_combo.isVisible()
+    page.from_edit.setDate(QDate(2024, 10, 2))
+    page.to_edit.setDate(QDate(2024, 11, 1))
+    assert sorted(concepts(page)) == sorted(
+        ["Recibo luz Iberdrola", MERCADONA, "Nómina noviembre"])
+    choose(page.period_combo, "Todo")
+    assert page.model.total == 6
+
+
+def test_filter_account_category_tag_kind(page, conn, data):
+    ids, cats, (_a1, _a2) = data
+    tag = services.create_tag(conn, "fijo")
+    set_transaction_tags(conn, ids["luz"], [tag.id])
+    conn.execute("UPDATE transactions SET category_id = ? WHERE id = ?",
+                 (cats["Suministros"], ids["luz"]))
+    page.model.reload_reference()
+    page._fill_filter_combos()
+    page.reload()
+
+    choose(page.account_combo, "Ahorro")
+    assert concepts(page) == ["Cine Yelmo"]
+    choose(page.account_combo, "Todas las cuentas")
+    choose(page.category_combo, "Suministros")
+    assert concepts(page) == ["Recibo luz Iberdrola"]
+    choose(page.category_combo, "Todas las categorías")
+    choose(page.tag_combo, "fijo")
+    assert concepts(page) == ["Recibo luz Iberdrola"]
+    choose(page.tag_combo, "Todas las etiquetas")
+    choose(page.kind_combo, "Solo ingresos")
+    assert sorted(concepts(page)) == ["Nómina noviembre", "Nómina octubre"]
+    choose(page.kind_combo, "Solo gastos")
+    assert page.model.total == 4
+    assert page.model.totals.income_cents == 0
+
+
+def test_filter_uncategorized_and_text(page, conn, data):
+    ids, cats, _ = data
+    conn.execute("UPDATE transactions SET category_id = ? WHERE id <> ?",
+                 (cats["Otros"], ids["luz"]))
+    page.uncategorized_check.setChecked(True)
+    assert concepts(page) == ["Recibo luz Iberdrola"]
+    assert not page.category_combo.isEnabled()
+    page.uncategorized_check.setChecked(False)
+    assert page.category_combo.isEnabled() and page.model.total == 6
+
+    # la búsqueda mira el concepto mostrado y el original (sin tildes ni mayúsculas)
+    page.model.set_concept(ids["cine"], "Ocio con amigos")
+    page.search_edit.setText("NOMINA")
+    page._search_timer.timeout.emit()
+    assert sorted(concepts(page)) == ["Nómina noviembre", "Nómina octubre"]
+    page.search_edit.setText("yelmo")  # original; el mostrado es otro
+    page._search_timer.timeout.emit()
+    assert concepts(page) == ["Ocio con amigos"]
+    page.search_edit.setText("amigos")  # mostrado
+    page._search_timer.timeout.emit()
+    assert concepts(page) == ["Ocio con amigos"]
+
+
+def test_search_is_debounced(page, qtbot):
+    page.search_edit.setText("luz")
+    qtbot.waitUntil(lambda: page.model.total == 1, timeout=3000)
+    assert concepts(page) == ["Recibo luz Iberdrola"]
+
+
+def test_bottom_bar_totals(page, data):
+    assert page.income_label.text() == "Ingresos: 3.750,00\u00a0€"
+    assert page.expense_label.text() == "Gastos: -157,35\u00a0€"
+    assert page.balance_label.text() == "Balance: 3.592,65\u00a0€"
+    choose(page.period_combo, "Mes anterior")
+    assert page.income_label.text() == "Ingresos: 1.850,00\u00a0€"
+    assert page.expense_label.text() == "Gastos: -106,45\u00a0€"
+    assert "#2E7D32" in page.income_label.styleSheet()
+    assert "#C62828" in page.expense_label.styleSheet()
+
+
+# ------------------------------------------------------------- carga diferida
+def test_lazy_loading(db_path, data, qtbot):
+    model = TransactionsModel(db_path, page_size=4)
+    model.reload_reference()
+    model.reload()
+    assert model.rowCount() == 4 and model.total == 6 and model.canFetchMore()
+    model.fetchMore()
+    assert model.rowCount() == 6 and not model.canFetchMore()
+    dates = [model.transaction_at(r).op_date for r in range(6)]
+    assert dates == sorted(dates, reverse=True)
+
+
+def test_scrolling_loads_more(db_path, data, qtbot):
+    p = TransactionsPage(db_path, today=lambda: TODAY, page_size=2)
+    qtbot.addWidget(p)
+    p.resize(900, 120)
+    p.show()
+    assert p.model.rowCount() == 2
+    bar = p.table.verticalScrollBar()
+    for _ in range(4):
+        bar.setValue(bar.maximum())
+    qtbot.waitUntil(lambda: p.model.rowCount() == 6, timeout=3000)
+
+
+# ------------------------------------------------------- concepto original
+def test_show_original_toggle_icon_and_tooltip(page, conn, data):
+    ids, _cats, _ = data
+    rule = engine.create_rule(
+        "Supermercado Mercadona", conditions=[{"field": "original_concept", "op": "contains",
+                                               "value": "MERCADONA"}],
+        actions=[{"type": "set_concept", "value": "Mercadona"}], conn=conn)
+    engine.apply_retroactive(rule, [ids["merca1"]], conn=conn)
+    page.model.set_concept(ids["luz"], "Luz de casa")
+    page.model.reload_reference()
+    page.reload()
+
+    merca, luz, cine = (idx(page, ids[k], COL_CONCEPT) for k in ("merca1", "luz", "cine"))
+    assert merca.data() == "Mercadona" and luz.data() == "Luz de casa"
+    # icono: solo si el mostrado no es el original; distinto para regla y manual
+    assert not merca.data(Qt.DecorationRole).isNull()
+    assert not luz.data(Qt.DecorationRole).isNull()
+    assert merca.data(Qt.DecorationRole).cacheKey() != luz.data(Qt.DecorationRole).cacheKey()
+    assert cine.data(Qt.DecorationRole) is None
+    # tooltip con el original en toda la fila e indicación del origen
+    assert MERCADONA in merca.data(Qt.ToolTipRole)
+    assert "Cambiado por la regla «Supermercado Mercadona»" in merca.data(Qt.ToolTipRole)
+    assert "Cambiado manualmente" in luz.data(Qt.ToolTipRole)
+    assert "Recibo luz Iberdrola" in idx(page, ids["luz"], COL_AMOUNT).data(Qt.ToolTipRole)
+    assert "Cambiado" not in cine.data(Qt.ToolTipRole)
+
+    page.original_check.setChecked(True)
+    assert merca.data() == MERCADONA and luz.data() == "Recibo luz Iberdrola"
+    assert merca.data(Qt.DecorationRole) is None
+    assert not (page.model.flags(merca) & Qt.ItemIsEditable)  # no se edita lo que no se ve
+    page.original_check.setChecked(False)
+    assert merca.data() == "Mercadona" and page.model.flags(merca) & Qt.ItemIsEditable
+
+
+# ------------------------------------------------------------ edición en línea
+def test_inline_edit_concept_is_manual(page, conn, data):
+    ids, *_ = data
+    index = idx(page, ids["luz"], COL_CONCEPT)
+    page.table.setCurrentIndex(index)
+    page.table.edit(index)
+    editor = page.table.viewport().findChild(QLineEdit)
+    assert editor is not None and editor.text() == "Recibo luz Iberdrola"
+    editor.setText("  Luz octubre ")
+    page.table.commitData(editor)
+    page.table.closeEditor(editor, page.table.itemDelegate().EndEditHint.NoHint)
+
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.concept, tx.concept_source) == ("Luz octubre", "manual")
+    assert tx.original_concept == "Recibo luz Iberdrola"  # el original no se toca
+    assert index.data() == "Luz octubre"
+
+
+def test_inline_edit_concept_unchanged_or_empty(page, conn, data):
+    ids, *_ = data
+    index = idx(page, ids["luz"], COL_CONCEPT)
+    assert page.model.setData(index, "Recibo luz Iberdrola") is False  # sin cambios
+    assert get_transaction(conn, ids["luz"]).concept_source == "original"
+    page.model.setData(index, "Otra cosa")
+    assert page.model.setData(index, "   ") is True  # vacío = volver al original
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.concept, tx.concept_source) == (None, "original")
+
+
+def test_inline_edit_category_combo(page, conn, data):
+    ids, cats, _ = data
+    index = idx(page, ids["luz"], COL_CATEGORY)
+    delegate = page.table.itemDelegateForColumn(COL_CATEGORY)
+    editor = delegate.createEditor(page.table.viewport(), None, index)
+    delegate.setEditorData(editor, index)
+    assert editor.currentText() == "Sin categoría"
+    assert not editor.itemIcon(editor.findText("Suministros")).isNull()  # con color
+    editor.setCurrentIndex(editor.findText("Suministros"))
+    delegate.setModelData(editor, page.model, index)
+
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.category_id, tx.category_source) == (cats["Suministros"], "manual")
+    assert index.data() == "Suministros"
+
+    editor.setCurrentIndex(0)  # «Sin categoría»
+    delegate.setModelData(editor, page.model, index)
+    assert get_transaction(conn, ids["luz"]).category_id is None
+
+
+def test_inline_edit_notes(page, conn, data):
+    ids, *_ = data
+    index = idx(page, ids["luz"], COL_NOTES)
+    assert page.model.setData(index, "revisar contrato")
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.notes, tx.notes_source) == ("revisar contrato", "manual")
+    assert index.data() == "revisar contrato"
+    page.model.setData(index, "")
+    assert get_transaction(conn, ids["luz"]).notes is None
+
+
+def test_edit_tags_dialog_single(page, conn, data, qtbot, monkeypatch):
+    ids, *_ = data
+    services.create_tag(conn, "a")
+    services.create_tag(conn, "b")
+    page.model.reload_reference()
+    seen = {}
+
+    def fake_exec(self):
+        seen["selected"] = self.selected_ids()
+        self.list.item(1).setCheckState(Qt.Checked)  # marca «b»
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(TagsDialog, "exec", fake_exec)
+    # el doble clic sobre las etiquetas abre el diálogo en lugar de un editor en línea
+    index = idx(page, ids["cine"], COL_TAGS)
+    page.table.scrollTo(index)
+    pos = page.table.visualRect(index).center()
+    qtbot.mouseClick(page.table.viewport(), Qt.LeftButton, pos=pos)  # selecciona la celda
+    qtbot.mouseDClick(page.table.viewport(), Qt.LeftButton, pos=pos)
+    assert seen["selected"] == []
+    assert page.table.viewport().findChild(QLineEdit) is None
+    tx = get_transaction(conn, ids["cine"])
+    assert [(t.name, t.source) for t in tx.tags] == [("b", "manual")]
+    assert idx(page, ids["cine"], COL_TAGS).data() == "b"
+
+
+# ------------------------------------------------------------ menú contextual
+def action(menu, text):
+    for a in menu.actions():
+        if a.text() == text:
+            return a
+        if a.menu():
+            for sub in a.menu().actions():
+                if sub.text() == text:
+                    return sub
+    raise AssertionError(text)
+
+
+def test_context_menu_restore_original(page, conn, data, monkeypatch):
+    ids, cats, _ = data
+    row = page.model.row_of(ids["luz"])
+    page.model.set_concept(ids["luz"], "Luz de casa")
+    page.model.set_category([ids["luz"]], cats["Suministros"])
+    page.model.set_notes(ids["luz"], "nota")
+    assert page.build_context_menu([]) is None
+
+    menu = page.build_context_menu([row])
+    action(menu, "Concepto").trigger()
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.concept, tx.concept_source) == (None, "original")
+    assert tx.category_id == cats["Suministros"] and tx.notes == "nota"
+    assert idx(page, ids["luz"], COL_CONCEPT).data() == "Recibo luz Iberdrola"
+
+    action(menu, "Categoría").trigger()
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.category_id, tx.category_source) == (None, "none") and tx.notes == "nota"
+
+    page.model.set_concept(ids["luz"], "Otra vez")
+    page.model.set_category([ids["luz"]], cats["Ocio"])
+    asked = []
+    monkeypatch.setattr(messages, "confirm", lambda p, t, text: asked.append(text) or False)
+    action(menu, "Todo").trigger()  # con notas pide confirmación; si se rechaza no hace nada
+    assert asked and get_transaction(conn, ids["luz"]).concept == "Otra vez"
+    monkeypatch.setattr(messages, "confirm", lambda p, t, text: True)
+    action(menu, "Todo").trigger()
+    tx = get_transaction(conn, ids["luz"])
+    assert (tx.concept, tx.category_id, tx.notes) == (None, None, None)
+    assert (tx.concept_source, tx.category_source, tx.notes_source) == ("original", "none", "none")
+
+
+def test_restore_also_undoes_rule_changes(page, conn, data):
+    ids, *_ = data
+    rule = engine.create_rule(
+        "Cine", conditions=[{"field": "original_concept", "op": "contains", "value": "yelmo"}],
+        actions=[{"type": "set_concept", "value": "Cine"}], conn=conn)
+    engine.apply_retroactive(rule, [ids["cine"]], conn=conn)
+    page.model.reload_reference()
+    page.reload()
+    assert idx(page, ids["cine"], COL_CONCEPT).data() == "Cine"
+    row = page.model.row_of(ids["cine"])
+    action(page.build_context_menu([row]), "Concepto").trigger()
+    assert idx(page, ids["cine"], COL_CONCEPT).data() == "Cine Yelmo"
+
+
+def test_multi_edit_category_and_tags(page, conn, data, monkeypatch):
+    ids, cats, _ = data
+    t1, t2 = services.create_tag(conn, "uno"), services.create_tag(conn, "dos")
+    set_transaction_tags(conn, ids["luz"], [t1.id])
+    page.model.reload_reference()
+    page.reload()
+    rows = [page.model.row_of(ids[k]) for k in ("luz", "merca1", "merca2")]
+    menu = page.build_context_menu(rows)
+    assert not action(menu, "Crear regla a partir de este movimiento…").isEnabled()
+    assert not action(menu, "Ver fila original del banco").isEnabled()
+
+    def fake_category(self):
+        self.combo.setCurrentIndex(self.combo.findText("Supermercado"))
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(CategoryDialog, "exec", fake_category)
+    action(menu, "Asignar categoría a la selección…").trigger()
+    for k in ("luz", "merca1", "merca2"):
+        tx = get_transaction(conn, ids[k])
+        assert (tx.category_id, tx.category_source) == (cats["Supermercado"], "manual")
+    assert get_transaction(conn, ids["cine"]).category_id is None
+
+    mode = {"replace": False}
+
+    def fake_tags(self):
+        self.list.item(0).setCheckState(Qt.Checked)  # por orden alfabético: «dos», «uno»
+        self.list.item(1).setCheckState(Qt.Unchecked)
+        if mode["replace"]:
+            self.list.item(0).setCheckState(Qt.Unchecked)
+            self.list.item(1).setCheckState(Qt.Checked)
+            self.replace_radio.setChecked(True)
+        self.accept()
+        return QDialog.Accepted
+
+    def tag_names():
+        return {k: [t.name for t in get_transaction(conn, ids[k]).tags]
+                for k in ("luz", "merca1", "merca2")}
+
+    monkeypatch.setattr(TagsDialog, "exec", fake_tags)
+    action(menu, "Asignar etiquetas a la selección…").trigger()  # añadir «dos»
+    assert tag_names() == {"luz": ["dos", "uno"], "merca1": ["dos"], "merca2": ["dos"]}
+    mode["replace"] = True
+    action(menu, "Asignar etiquetas a la selección…").trigger()  # sustituir por «uno»
+    assert tag_names() == {"luz": ["uno"], "merca1": ["uno"], "merca2": ["uno"]}
+    assert t1.id != t2.id and page.model.total == 6  # las filas siguen ahí tras editar
+
+
+def test_view_raw_row(page, data, monkeypatch):
+    ids, *_ = data
+    shown = []
+    monkeypatch.setattr(RawRowDialog, "exec", lambda self: shown.append(self) or 0)
+    row = page.model.row_of(ids["merca1"])
+    action(page.build_context_menu([row]), "Ver fila original del banco").trigger()
+    dlg = shown[0]
+    cells = [(dlg.table.item(r, 0).text(), dlg.table.item(r, 1).text())
+             for r in range(dlg.table.rowCount())]
+    assert cells == [("Fecha", "20/10/2024"), ("Concepto", MERCADONA), ("Importe", "-42,15")]
+
+
+# ---------------------------------------------------------------- crear regla
+def test_create_rule_from_transaction(page, conn, data, monkeypatch):
+    ids, cats, _ = data
+    # el usuario corrige el concepto y la categoría de un Mercadona
+    page.model.set_concept(ids["merca1"], "Mercadona")
+    page.model.set_category([ids["merca1"]], cats["Supermercado"])
+    row = page.model.row_of(ids["merca1"])
+    dialogs = []
+
+    def fake_exec(self):
+        dialogs.append(self)
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(RuleDialog, "exec", fake_exec)
+    action(page.build_context_menu([row]), "Crear regla a partir de este movimiento…").trigger()
+
+    dlg = dialogs[0]
+    # precargado con la sugerencia del motor
+    assert dlg.pattern_edit.text() == "MERCADONA VALENCIA"
+    assert dlg.concept_check.isChecked() and dlg.concept_edit.text() == "Mercadona"
+    assert dlg.category_check.isChecked()
+    assert dlg.category_combo.currentText() == "Supermercado"
+    # vista previa: el otro Mercadona (el de noviembre) cambiaría
+    assert dlg.preview.rowCount() == 1
+    assert dlg.checked_ids() == [ids["merca2"]]
+    assert dlg.preview.item(0, 1).text() == MERCADONA.replace("1234", "5678")
+    assert dlg.preview.item(0, 2).text() == "Mercadona"
+    assert dlg.preview.item(0, 4).text() == "Supermercado"
+
+    rules = services.list_rules(conn)
+    assert len(rules) == 1 and rules[0].conditions[0]["value"] == "MERCADONA VALENCIA"
+    assert dlg.created_rule.id == rules[0].id and dlg.applied_count == 1
+    other = get_transaction(conn, ids["merca2"])
+    assert (other.concept, other.concept_source, other.concept_rule_id) == (
+        "Mercadona", "rule", rules[0].id)
+    assert (other.category_id, other.category_source) == (cats["Supermercado"], "rule")
+    # la página ya muestra el cambio y sabe de qué regla viene
+    shown = idx(page, ids["merca2"], COL_CONCEPT)
+    assert shown.data() == "Mercadona"
+    assert f"«{rules[0].name}»" in shown.data(Qt.ToolTipRole)
+    # el movimiento editado a mano sigue siendo manual
+    assert get_transaction(conn, ids["merca1"]).concept_source == "manual"
+
+
+def test_create_rule_dialog_unchecked_rows_and_no_apply(qtbot, db_path, conn, data):
+    ids, _cats, _ = data
+    tx = get_transaction(conn, ids["merca1"])
+    dlg = RuleDialog(tx, db_path)
+    qtbot.addWidget(dlg)
+    dlg.concept_check.setChecked(True)
+    dlg.concept_edit.setText("Súper")
+    dlg.update_preview()
+    assert sorted(dlg.checked_ids()) == sorted([ids["merca1"], ids["merca2"]])
+    dlg.preview.item(0, 0).setCheckState(Qt.Unchecked)
+    kept = dlg.checked_ids()
+    assert len(kept) == 1
+    dlg.accept()
+    assert dlg.result() == QDialog.Accepted
+    changed = [k for k in ("merca1", "merca2")
+               if get_transaction(conn, ids[k]).concept == "Súper"]
+    assert changed == [k for k in ("merca1", "merca2") if ids[k] in kept]
+
+
+def test_create_rule_dialog_validation_and_no_retroactive(qtbot, db_path, conn, data):
+    ids, *_ = data
+    dlg = RuleDialog(get_transaction(conn, ids["cine"]), db_path)
+    qtbot.addWidget(dlg)
+    dlg.pattern_edit.setText("   ")
+    dlg.concept_check.setChecked(True)
+    dlg.concept_edit.setText("Cine")
+    dlg.update_preview()
+    assert dlg.preview.rowCount() == 0 and dlg.error_label.text()
+    dlg.accept()  # inválida: no se cierra ni se crea nada
+    assert dlg.result() != QDialog.Accepted and services.list_rules(conn) == []
+
+    dlg.pattern_edit.setText("yelmo")
+    dlg.update_preview()
+    assert dlg.checked_ids() == [ids["cine"]]
+    dlg.apply_check.setChecked(False)
+    dlg.accept()
+    assert len(services.list_rules(conn)) == 1
+    assert get_transaction(conn, ids["cine"]).concept is None  # solo la regla; sin aplicar
+
+
+def test_refresh_on_show_picks_up_new_data(page, conn, data):
+    _ids, _cats, (a1, _a2) = data
+    imp = services.list_imports(conn)[0]
+    insert_transaction(conn, NewTransaction(a1, imp.id, "2024-11-10", -500, "Café", "{}", "zz"))
+    page.hide()
+    page.show()
+    assert page.model.total == 7
+    assert page.count_label.text() == "7 movimiento(s)"
+
+
+def test_main_window_uses_transactions_page(qtbot, tmp_path):
+    from afm.ui.main_window import MainWindow
+
+    win = MainWindow(tmp_path / "x.sqlite")
+    qtbot.addWidget(win)
+    assert isinstance(win.stack.widget(0), TransactionsPage)

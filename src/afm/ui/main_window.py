@@ -7,8 +7,8 @@ from afm.ui.pages.analisis import AnalisisPage
 from afm.ui.pages.banks import BanksPage
 from afm.ui.pages.categorias import CategoriasPage
 from afm.ui.pages.importer import ImporterPage
-from afm.ui.pages.movimientos import MovimientosPage
 from afm.ui.pages.reglas import ReglasPage
+from afm.ui.pages.transactions import TransactionsPage
 
 
 class MainWindow(QMainWindow):
@@ -23,7 +23,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
 
         pages = [
-            (self.tr("Movimientos"), MovimientosPage),
+            (self.tr("Movimientos"), lambda: TransactionsPage(db_path)),
             (self.tr("Importar"), lambda: ImporterPage(db_path)),
             (self.tr("Reglas"), ReglasPage),
             (self.tr("Categorías y etiquetas"), CategoriasPage),
