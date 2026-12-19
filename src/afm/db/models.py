@@ -141,6 +141,8 @@ class Transaction:
     dedupe_key: str
     created_at: str
     updated_at: str
+    notes_source: str = "none"
+    notes_rule_id: int | None = None
     tags: list[TagRef] = field(default_factory=list)
 
     @classmethod
@@ -151,6 +153,7 @@ class Transaction:
             r["concept"], r["display_concept"], r["category_id"], r["notes"],
             r["concept_source"], r["category_source"], r["concept_rule_id"],
             r["category_rule_id"], r["dedupe_key"], r["created_at"], r["updated_at"],
+            r["notes_source"], r["notes_rule_id"],
         )
 
 

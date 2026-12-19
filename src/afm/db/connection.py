@@ -37,6 +37,19 @@ def connect(db_file: Path | str | None = None, *, run_migrations: bool = True) -
 
 
 @contextmanager
+def use_connection(conn: sqlite3.Connection | None) -> Iterator[sqlite3.Connection]:
+    """Usa `conn` si se da; si no, abre la BD de la aplicación y la cierra al salir."""
+    if conn is not None:
+        yield conn
+        return
+    c = connect()
+    try:
+        yield c
+    finally:
+        c.close()
+
+
+@contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """BEGIN/COMMIT (ROLLBACK si hay excepción). Admite anidamiento con SAVEPOINT."""
     if conn.in_transaction:

@@ -8,18 +8,18 @@ import hashlib
 import json
 import sqlite3
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from afm.db import services
-from afm.db.connection import connect, fold, transaction
+from afm.db.connection import fold, transaction
+from afm.db.connection import use_connection as _use
 from afm.db.models import ImportRecord, NewTransaction
 from afm.db.transactions import insert_transaction
 from afm.importing.mapping import MappingProposal, ParsedRow, apply_mapping
 from afm.importing.readers import read_grid
+from afm.rules import engine
+from afm.rules.engine import Changes
 
 _CHUNK = 500
 
@@ -29,7 +29,7 @@ class PreviewRow:
     parsed: ParsedRow
     dedupe_key: str | None = None
     status: str = "new"  # 'new' | 'duplicate' | 'invalid'
-    rule_result: Any = None  # resultado previsto de las reglas (si existe el motor)
+    rule_result: Changes | None = None  # resultado previsto de las reglas (solo filas nuevas)
 
     @property
     def errors(self) -> list[str]:
@@ -69,18 +69,6 @@ class ImportPreview:
         return bool(self.already_imported)
 
 
-@contextmanager
-def _use(conn: sqlite3.Connection | None) -> Iterator[sqlite3.Connection]:
-    if conn is not None:
-        yield conn
-        return
-    c = connect()
-    try:
-        yield c
-    finally:
-        c.close()
-
-
 def file_sha256(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -98,17 +86,6 @@ def base_key(r: ParsedRow) -> str:
     bal = "" if r.balance_cents is None else str(r.balance_cents)
     raw = f"{r.op_date}|{r.amount_cents}|{normalize_concept(r.original_concept)}|{bal}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
-
-
-def _apply_rules(rows: list[PreviewRow]) -> None:
-    """Punto de enganche: usa `afm.rules.engine` si existe; si no, no hace nada."""
-    try:
-        from afm.rules import engine  # type: ignore[attr-defined]
-    except ImportError:
-        return
-    fn = getattr(engine, "preview_rules", None)
-    if fn is not None:
-        fn(rows)
 
 
 def _existing_keys(conn: sqlite3.Connection, account_id: int, keys: list[str]) -> set[str]:
@@ -141,10 +118,10 @@ def preview_import(path: str | Path, account_id: int, mapping: MappingProposal, 
     with _use(conn) as c:
         existing = _existing_keys(c, account_id, [r.dedupe_key for r in rows if r.dedupe_key])
         previous = services.find_imports_by_sha256(c, sha)
-    for r in rows:
-        if r.dedupe_key in existing:
-            r.status = "duplicate"
-    _apply_rules(rows)
+        for r in rows:
+            if r.dedupe_key in existing:
+                r.status = "duplicate"
+        engine.apply_on_import(rows, account_id, conn=c)
     return ImportPreview(str(path), account_id, sha, rows,
                          [i for i in previous if i.account_id == account_id])
 
@@ -160,6 +137,8 @@ def commit_import(preview: ImportPreview, filename: str, profile_id: int | None 
         imp = services.create_import(
             c, account_id=preview.account_id, filename=filename,
             file_sha256=preview.file_sha256, profile_id=profile_id)
+        # Las reglas pueden haber cambiado desde la vista previa: se reevalúan aquí.
+        engine.apply_on_import(preview.rows, preview.account_id, conn=c)
         new = dup = 0
         for r in preview.rows:
             if r.status == "invalid":
@@ -170,8 +149,11 @@ def commit_import(preview: ImportPreview, filename: str, profile_id: int | None 
                 amount_cents=p.amount_cents, original_concept=p.original_concept,  # type: ignore[arg-type]
                 raw_json=json.dumps(p.raw, ensure_ascii=False), dedupe_key=r.dedupe_key,  # type: ignore[arg-type]
                 value_date=p.value_date, balance_cents=p.balance_cents)
-            if r.status == "new" and insert_transaction(c, tx) is not None:
+            tx_id = insert_transaction(c, tx) if r.status == "new" else None
+            if tx_id is not None:
                 new += 1
+                if r.rule_result:
+                    engine.apply_changes(c, tx_id, r.rule_result)
             else:  # duplicada en la vista previa o aparecida desde entonces
                 dup += 1
         services.update_import_counts(c, imp.id, rows_total=preview.rows_total,

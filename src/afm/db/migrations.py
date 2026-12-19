@@ -139,7 +139,19 @@ INSERT INTO categories (name, color, nature) VALUES
     ('Otros',          '#9E9E9E', 'sin_clasificar');
 """
 
-MIGRATIONS: list[str] = [_V1]
+# V2: origen de las notas, para que las reglas puedan escribirlas sin pisar las manuales.
+_V2 = """
+ALTER TABLE transactions ADD COLUMN notes_source TEXT NOT NULL DEFAULT 'none'
+    CHECK (notes_source IN ('none', 'rule', 'manual'));
+ALTER TABLE transactions ADD COLUMN notes_rule_id INTEGER REFERENCES rules(id) ON DELETE SET NULL;
+UPDATE transactions SET notes_source = 'manual' WHERE notes IS NOT NULL AND notes <> '';
+DROP VIEW v_transactions;
+CREATE VIEW v_transactions AS
+SELECT t.*, COALESCE(t.concept, t.original_concept) AS display_concept
+FROM transactions t;
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2]
 LATEST_VERSION = len(MIGRATIONS)
 
 

@@ -252,6 +252,168 @@
         <comment>Saldo no válido: {}</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="107"/>
+        <source>Rules</source>
+        <comment>Modo de combinación no válido: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="109"/>
+        <source>Rules</source>
+        <comment>La prioridad debe ser un número entero</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="111"/>
+        <source>Rules</source>
+        <comment>La regla necesita al menos una condición</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="113"/>
+        <source>Rules</source>
+        <comment>Condición {}: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="115"/>
+        <source>Rules</source>
+        <comment>La regla necesita al menos una acción</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="117"/>
+        <source>Rules</source>
+        <comment>Acción {}: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="124"/>
+        <source>Rules</source>
+        <comment>campo desconocido «{}»</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="126"/>
+        <source>Rules</source>
+        <comment>el operador «{}» no se puede usar con el campo «{}»</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="131"/>
+        <source>Rules</source>
+        <comment>el texto a comparar no puede estar vacío</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="137"/>
+        <source>Rules</source>
+        <comment>expresión regular no válida: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="138"/>
+        <source>Rules</source>
+        <comment>expresión regular no válida: {} (posición {})</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="141"/>
+        <source>Rules</source>
+        <comment>expresión regular demasiado compleja</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="146"/>
+        <source>Rules</source>
+        <comment>«entre» necesita dos números enteros [mínimo, máximo]</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="148"/>
+        <source>Rules</source>
+        <comment>el mínimo no puede ser mayor que el máximo</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="151"/>
+        <source>Rules</source>
+        <comment>el valor debe ser un número entero (importes en céntimos)</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="153"/>
+        <source>Rules</source>
+        <comment>el día debe estar entre 1 y 31</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="160"/>
+        <source>Rules</source>
+        <comment>acción desconocida «{}»</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="162"/>
+        <source>Rules</source>
+        <comment>el concepto no puede estar vacío</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="164"/>
+        <source>Rules</source>
+        <comment>las notas deben ser texto</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="166"/>
+        <source>Rules</source>
+        <comment>hay que indicar una categoría</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="169"/>
+        <source>Rules</source>
+        <comment>hay que indicar al menos una etiqueta</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="177"/>
+        <source>Rules</source>
+        <comment>La categoría {} no existe</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="179"/>
+        <source>Rules</source>
+        <comment>La etiqueta {} no existe</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="495"/>
+        <source>Rules</source>
+        <comment>La regla no está guardada</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="543"/>
+        <source>Rules</source>
+        <comment>Campo no reversible: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="604"/>
+        <source>Rules</source>
+        <comment>La regla no existe</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/rules/engine.py" line="699"/>
+        <source>Rules</source>
+        <comment>Concepto contiene «{}»</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AjustesPage</name>
