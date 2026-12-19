@@ -620,6 +620,33 @@ def delete_rule(rule_id: int, *, conn: sqlite3.Connection | None = None) -> int:
         return _recompute(c, get_transactions(c, affected), _active_rules(c))
 
 
+def rule_effect_counts(*, conn: sqlite3.Connection | None = None) -> dict[int, int]:
+    """Movimientos que cada regla ha tocado ahora mismo (concepto, categoría o notas)."""
+    with use_connection(conn) as c:
+        counts: dict[int, int] = {}
+        for r in c.execute(
+                "SELECT rule_id, COUNT(DISTINCT id) FROM ("
+                "SELECT id, concept_rule_id AS rule_id FROM transactions "
+                "UNION ALL SELECT id, category_rule_id FROM transactions "
+                "UNION ALL SELECT id, notes_rule_id FROM transactions) "
+                "WHERE rule_id IS NOT NULL GROUP BY rule_id"):
+            counts[r[0]] = r[1]
+        return counts
+
+
+def reorder_rules(rule_ids: Sequence[int], *, conn: sqlite3.Connection | None = None) -> int:
+    """Da prioridad 10, 20, 30… a las reglas en el orden indicado y recalcula todo.
+
+    Cambiar el orden puede cambiar qué regla gana, así que se rehacen los efectos de las
+    reglas. Devuelve cuántos movimientos quedan modificados por alguna regla.
+    """
+    with use_connection(conn) as c:
+        with transaction(c):
+            for i, rid in enumerate(rule_ids, 1):
+                c.execute("UPDATE rules SET priority = ? WHERE id = ?", (i * 10, rid))
+        return recompute_all(conn=c)
+
+
 # -------------------------------------------------------------- sugerencia
 _SEP = "\x00"
 _NOISE = [

@@ -409,7 +409,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="699"/>
+        <location filename="../src/afm/rules/engine.py" line="726"/>
         <source>Rules</source>
         <comment>Concepto contiene «{}»</comment>
         <translation type="unfinished"></translation>
@@ -868,6 +868,49 @@
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="107"/>
         <source>Color:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ConditionRow</name>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="81"/>
+        <source>Mayúsculas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="82"/>
+        <source>Quitar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="83"/>
+        <source>Quitar esta condición</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="147"/>
+        <source>Expresión regular</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="148"/>
+        <source>Texto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="149"/>
+        <source>Importe en euros</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="149"/>
+        <source>Número</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="178"/>
+        <source>«{}»: el valor no es un número válido</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1473,14 +1516,6 @@
     </message>
 </context>
 <context>
-    <name>ReglasPage</name>
-    <message>
-        <location filename="../src/afm/ui/pages/reglas.py" line="6"/>
-        <source>Reglas</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>RuleDialog</name>
     <message>
         <location filename="../src/afm/ui/rule_dialog.py" line="47"/>
@@ -1574,6 +1609,335 @@
         <location filename="../src/afm/ui/rule_dialog.py" line="216"/>
         <source>No se ha podido crear la regla</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RuleEditorDialog</name>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="192"/>
+        <source>Editar regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="192"/>
+        <source>Nueva regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="208"/>
+        <source>Se cumplen todas las condiciones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="209"/>
+        <source>Se cumple alguna condición</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="213"/>
+        <source>Nombre:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="214"/>
+        <source>Aplicar cuando:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="217"/>
+        <source>Condiciones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="219"/>
+        <source>Añadir condición</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="225"/>
+        <source>Acciones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="226"/>
+        <source>Nuevo concepto:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="228"/>
+        <source>Categoría:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="230"/>
+        <source>Etiquetas:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="232"/>
+        <source>Notas:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="234"/>
+        <source>Detener el resto de reglas si esta coincide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="251"/>
+        <source>Probar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="253"/>
+        <source>Escribe un concepto de ejemplo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="261"/>
+        <source>Vista previa</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="262"/>
+        <source>Ver movimientos afectados</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="266"/>
+        <source>Fecha</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="266"/>
+        <source>Concepto antes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="266"/>
+        <source>Concepto después</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="267"/>
+        <source>Categoría antes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="267"/>
+        <source>Categoría después</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="280"/>
+        <source>Guardar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="281"/>
+        <source>Cancelar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="330"/>
+        <source>Elige…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="360"/>
+        <source>Elegir…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="417"/>
+        <source>Regla nueva</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="435"/>
+        <source>Corrige los errores para probar la regla.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="442"/>
+        <source>No coincide: el movimiento no cambiaría.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="444"/>
+        <source>concepto «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="446"/>
+        <source>categoría {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="449"/>
+        <source>etiquetas {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="452"/>
+        <source>notas «{}»</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="453"/>
+        <source>Coincide → {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="461"/>
+        <source>Corrige los errores para ver la vista previa.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/dialogs/rule_editor.py" line="476"/>
+        <source>La regla cambiaría %n movimiento(s) existente(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>RulesPage</name>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="35"/>
+        <source>Reglas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="53"/>
+        <source>Nueva regla…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="54"/>
+        <source>Editar…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="55"/>
+        <source>Subir</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="56"/>
+        <source>Bajar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="57"/>
+        <source>Borrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="58"/>
+        <location filename="../src/afm/ui/pages/rules.py" line="254"/>
+        <source>Recalcular todas las reglas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="72"/>
+        <source>Se aplican de arriba abajo: si dos reglas fijan el mismo campo, gana la primera.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="113"/>
+        <source>Marcada = activa. Arrastra para cambiar la prioridad.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/rules.py" line="122"/>
+        <source>{}
+{}
+%n movimiento(s) afectado(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="161"/>
+        <source>No se ha podido cambiar el orden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="177"/>
+        <source>No se ha podido cambiar la regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="206"/>
+        <source>No se ha podido guardar la regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="210"/>
+        <source>Aplicar a movimientos anteriores</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="211"/>
+        <source>La regla «{}» cambiaría {} movimiento(s) existente(s). ¿Quieres aplicarla también a ellos?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="218"/>
+        <source>No se ha podido aplicar la regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/rules.py" line="220"/>
+        <source>Regla «{}» guardada; %n movimiento(s) anterior(es) modificado(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="235"/>
+        <source>Borrar regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="236"/>
+        <source>Se borrará la regla «{}». Sus efectos sobre {} movimiento(s) se deshacerán y se recalcularán con el resto de reglas. ¿Continuar?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="244"/>
+        <source>No se ha podido borrar la regla</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/rules.py" line="247"/>
+        <source>Regla borrada; %n movimiento(s) recalculado(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="255"/>
+        <source>Se deshará todo lo que han hecho las reglas y se volverán a aplicar desde cero. Lo editado a mano no se toca. ¿Continuar?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/rules.py" line="262"/>
+        <source>No se ha podido recalcular</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/rules.py" line="265"/>
+        <source>Recalculado: %n movimiento(s) modificado(s) por reglas.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

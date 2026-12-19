@@ -7,7 +7,7 @@ from afm.ui.pages.analisis import AnalisisPage
 from afm.ui.pages.banks import BanksPage
 from afm.ui.pages.categories import CategoriasPage
 from afm.ui.pages.importer import ImporterPage
-from afm.ui.pages.reglas import ReglasPage
+from afm.ui.pages.rules import RulesPage
 from afm.ui.pages.transactions import TransactionsPage
 
 
@@ -25,7 +25,7 @@ class MainWindow(QMainWindow):
         pages = [
             (self.tr("Movimientos"), lambda: TransactionsPage(db_path)),
             (self.tr("Importar"), lambda: ImporterPage(db_path)),
-            (self.tr("Reglas"), ReglasPage),
+            (self.tr("Reglas"), lambda: RulesPage(db_path)),
             (self.tr("Categorías y etiquetas"), lambda: CategoriasPage(db_path)),
             (self.tr("Análisis"), AnalisisPage),
             (self.tr("Bancos"), lambda: BanksPage(db_path)),
