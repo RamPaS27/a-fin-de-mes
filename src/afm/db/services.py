@@ -85,6 +85,11 @@ def get_profile(conn: sqlite3.Connection, profile_id: int) -> BankProfile | None
     return BankProfile.from_row(r) if r else None
 
 
+def get_profile_by_name(conn: sqlite3.Connection, name: str) -> BankProfile | None:
+    r = conn.execute("SELECT * FROM bank_profiles WHERE name = ?", (name,)).fetchone()
+    return BankProfile.from_row(r) if r else None
+
+
 def get_profile_by_signature(conn: sqlite3.Connection, signature: str) -> BankProfile | None:
     r = conn.execute("SELECT * FROM bank_profiles WHERE header_signature = ? ORDER BY id LIMIT 1",
                      (signature,)).fetchone()
