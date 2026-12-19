@@ -30,22 +30,15 @@ class MainWindow(QMainWindow):
             (self.tr("Categorías y etiquetas"), lambda: CategoriasPage(db_path)),
             (self.tr("Análisis"), lambda: AnalysisPage(db_path)),
             (self.tr("Bancos"), lambda: BanksPage(db_path)),
-            (self.tr("Ajustes"), AjustesPage),
+            (self.tr("Ajustes"), lambda: AjustesPage(db_path)),
         ]
+        self._factories = [factory for _title, factory in pages]
         for title, factory in pages:
             self.sidebar.addItem(title)
             self.stack.addWidget(factory())
 
-        self.transactions_page = self.stack.widget(0)
-        categories_page = self.stack.widget(3)
-        categories_page.view_category_requested.connect(
-            lambda cid: self.show_transactions(category_id=cid))
-        categories_page.view_tag_requested.connect(
-            lambda tid: self.show_transactions(tag_id=tid))
-
-        analysis_page = self.stack.widget(4)
-        analysis_page.view_transactions_requested.connect(
-            lambda request: self.show_transactions(**request.as_kwargs()))
+        self._connect_pages()
+        self.stack.widget(6).database_replaced.connect(self.reload_pages)
 
         self.sidebar.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.sidebar.setCurrentRow(0)
@@ -56,6 +49,27 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar)
         layout.addWidget(self.stack, 1)
         self.setCentralWidget(central)
+
+    def _connect_pages(self) -> None:
+        self.transactions_page = self.stack.widget(0)
+        categories_page = self.stack.widget(3)
+        categories_page.view_category_requested.connect(
+            lambda cid: self.show_transactions(category_id=cid))
+        categories_page.view_tag_requested.connect(
+            lambda tid: self.show_transactions(tag_id=tid))
+        self.stack.widget(4).view_transactions_requested.connect(
+            lambda request: self.show_transactions(**request.as_kwargs()))
+
+    def reload_pages(self) -> None:
+        """Recrea todas las páginas (salvo Ajustes) tras reemplazar la base de datos."""
+        current = self.stack.currentIndex()
+        for i, factory in enumerate(self._factories[:-1]):
+            old = self.stack.widget(i)
+            self.stack.removeWidget(old)
+            old.deleteLater()
+            self.stack.insertWidget(i, factory())
+        self.stack.setCurrentIndex(current)
+        self._connect_pages()
 
     def show_transactions(self, *, category_id: int | None = None, tag_id: int | None = None,
                           **filters: Any) -> None:

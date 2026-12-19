@@ -27,3 +27,9 @@ def ask_save_file(parent: QWidget | None, title: str, default_name: str, name_fi
 
 def info(parent: QWidget | None, title: str, text: str) -> None:
     QMessageBox.information(parent, title, text)
+
+
+def ask_open_file(parent: QWidget | None, title: str, name_filter: str) -> str | None:
+    """Pide un archivo existente; devuelve la ruta o None si se cancela."""
+    path, _ = QFileDialog.getOpenFileName(parent, title, "", name_filter)
+    return path or None

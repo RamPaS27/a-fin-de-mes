@@ -1,6 +1,7 @@
 """Exportación del cierre de mes a Excel (hoja de resumen y hoja de movimientos)."""
 from __future__ import annotations
 
+import csv
 import sqlite3
 from collections.abc import Sequence
 from datetime import date
@@ -192,4 +193,44 @@ def export_month_close(conn: sqlite3.Connection, year: int, month: int, path: Pa
     _movements_sheet(wb.create_sheet(tr(_CTX, "Movimientos")), conn, year, month, cuentas)
     out = Path(path)
     wb.save(out)
+    return out
+
+
+def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
+    """Exporta todos los movimientos a .csv (UTF-8 con BOM, «;») o .xlsx según la extensión.
+
+    Columnas: fecha, cuenta, concepto original, concepto mostrado, categoría, etiquetas,
+    importe (euros con dos decimales) y notas."""
+    out = Path(path)
+    accounts = {a.id: a.name for a in services.list_accounts(conn)}
+    categories = {c.id: c.name for c in services.list_categories(conn, include_archived=True)}
+    headers = [tr(_CTX, "Fecha"), tr(_CTX, "Cuenta"), tr(_CTX, "Concepto original"),
+               tr(_CTX, "Concepto mostrado"), tr(_CTX, "Categoría"), tr(_CTX, "Etiquetas"),
+               tr(_CTX, "Importe"), tr(_CTX, "Notas")]
+    txs = transactions.list_transactions(conn, newest_first=False)
+    xlsx = out.suffix.lower() == ".xlsx"
+    rows = []
+    for t in txs:
+        d = _money(t.amount_cents)
+        rows.append([date.fromisoformat(t.op_date) if xlsx else t.op_date,
+                     accounts.get(t.account_id, ""), t.original_concept, t.display_concept,
+                     categories.get(t.category_id, "") if t.category_id is not None else "",
+                     ", ".join(g.name for g in t.tags),
+                     d if xlsx else f"{d:.2f}".replace(".", ","), t.notes or ""])
+    if xlsx:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = tr(_CTX, "Movimientos")
+        _header(ws, 1, headers)
+        for r, row in enumerate(rows, 2):
+            for c, v in enumerate(row, 1):
+                _put(ws, r, c, v, fmt=DATE_FORMAT if c == 1 else MONEY_FORMAT if c == 7 else None)
+        ws.freeze_panes = "A2"
+        _widths(ws, [12, 18, 48, 40, 22, 24, 14, 30])
+        wb.save(out)
+    else:
+        with open(out, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(headers)
+            w.writerows(rows)
     return out

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def _open_src(db_file: Path) -> sqlite3.Connection:
 
 
 def create_backup(db_file: Path | None = None, backups_dir: Path | None = None,
-                  keep: int = KEEP_BACKUPS) -> Path | None:
+                  keep: int | None = None) -> Path | None:
     """Copia la BD a `backups/afm-YYYYmmdd-HHMMSS.sqlite` y conserva las `keep` últimas.
 
     Devuelve None si aún no existe la BD."""
@@ -40,6 +41,8 @@ def create_backup(db_file: Path | None = None, backups_dir: Path | None = None,
     backups_dir = Path(backups_dir) if backups_dir else db_file.parent / paths.BACKUPS_DIRNAME
     if not db_file.exists():
         return None
+    if keep is None:
+        keep = get_keep(db_file)
     dest = backups_dir / f"afm-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
     src = _open_src(db_file)
     try:
@@ -126,3 +129,56 @@ def import_database(src_path: Path | str, db_file: Path | None = None,
     finally:
         src.close()
     return backup
+
+
+def get_keep(db_file: Path | None = None) -> int:
+    """Número de copias automáticas a conservar (ajuste «backup_keep»; 10 por defecto)."""
+    db_file = Path(db_file) if db_file else paths.db_path()
+    if not db_file.exists():
+        return KEEP_BACKUPS
+    try:
+        conn = sqlite3.connect(db_file)
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = 'backup_keep'").fetchone()
+        finally:
+            conn.close()
+        return max(1, int(row[0])) if row and row[0] else KEEP_BACKUPS
+    except (sqlite3.Error, ValueError):
+        return KEEP_BACKUPS
+
+
+@dataclass(frozen=True)
+class BackupInfo:
+    path: Path
+    created: datetime
+    size_bytes: int
+
+
+def list_backups(db_file: Path | None = None, backups_dir: Path | None = None) -> list[BackupInfo]:
+    """Copias automáticas existentes, de la más reciente a la más antigua."""
+    db_file = Path(db_file) if db_file else paths.db_path()
+    backups_dir = Path(backups_dir) if backups_dir else db_file.parent / paths.BACKUPS_DIRNAME
+    result = []
+    for p in sorted(backups_dir.glob("afm-*.sqlite"), reverse=True):
+        try:
+            created = datetime.strptime(p.stem, "afm-%Y%m%d-%H%M%S")
+        except ValueError:
+            created = datetime.fromtimestamp(p.stat().st_mtime)
+        result.append(BackupInfo(p, created, p.stat().st_size))
+    return result
+
+
+def restore_backup(backup_path: Path | str, db_file: Path | None = None,
+                   backups_dir: Path | None = None) -> Path | None:
+    """Restaura una copia automática. Se trabaja sobre un duplicado temporal porque la copia
+    previa de seguridad podría sobrescribir (mismo segundo) o podar la propia copia elegida."""
+    import shutil
+    import tempfile
+    validate_database_file(backup_path)
+    with tempfile.TemporaryDirectory() as tmp:
+        dup = Path(tmp) / "restore.sqlite"
+        try:
+            shutil.copyfile(backup_path, dup)
+        except OSError as e:
+            raise BackupError(tr("Backup", "No se pudo leer la copia: {}").format(e)) from e
+        return import_database(dup, db_file, backups_dir)
