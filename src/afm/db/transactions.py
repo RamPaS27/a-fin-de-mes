@@ -172,6 +172,31 @@ def get_transactions(conn: sqlite3.Connection, ids: Sequence[int] | None = None)
     return txs
 
 
+def list_ai_candidates(conn: sqlite3.Connection, *, tx_ids: Iterable[int] | None = None,
+                       import_id: int | None = None) -> list[Transaction]:
+    """Movimientos sin categoría y sin origen (``category_source = 'none'``), por id.
+
+    Si se dan `tx_ids` o `import_id`, solo los de ese conjunto; sin ninguno, todos. No carga
+    etiquetas.
+    """
+    base = ("SELECT * FROM v_transactions WHERE category_id IS NULL AND category_source = 'none'")
+    extra, args = "", []
+    if import_id is not None:
+        extra, args = " AND import_id = ?", [import_id]
+    if tx_ids is None:
+        return [Transaction.from_row(r)
+                for r in conn.execute(f"{base}{extra} ORDER BY id", args)]
+    uniq = list(dict.fromkeys(tx_ids))
+    txs: list[Transaction] = []
+    for i in range(0, len(uniq), 500):  # límite de variables de SQLite
+        chunk = uniq[i:i + 500]
+        q = ",".join("?" * len(chunk))
+        txs += [Transaction.from_row(r) for r in conn.execute(
+            f"{base}{extra} AND id IN ({q})", [*args, *chunk])]
+    txs.sort(key=lambda t: t.id)
+    return txs
+
+
 def get_transaction(conn: sqlite3.Connection, tx_id: int) -> Transaction | None:
     r = conn.execute("SELECT * FROM v_transactions WHERE id = ?", (tx_id,)).fetchone()
     if r is None:
