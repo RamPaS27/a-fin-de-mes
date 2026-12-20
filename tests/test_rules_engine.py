@@ -9,6 +9,7 @@ from afm.db.models import NewTransaction, Rule
 from afm.db.transactions import (
     get_transaction,
     insert_transaction,
+    set_ai_categories,
     set_transaction_tags,
     update_transaction,
 )
@@ -332,6 +333,60 @@ def test_revert_to_original(conn, add):
     engine.revert_to_original(t_id, ["concept"], conn=conn)
     t = tx(conn, t_id)
     assert (t.display_concept, t.concept_rule_id) == ("INGRESO MENSUAL", None)
+
+
+# ------------------------------------------------- categorías de la IA
+def test_ai_category_kept_when_no_rule_sets_category(conn, add):
+    t_id = add("INGRESO MENSUAL", 185000)
+    otros = cat(conn, "Otros")
+    assert set_ai_categories(conn, {t_id: otros}) == 1
+    rule = make_rule(conn, conditions=[contains("ingreso")], actions=[rename("Nómina")])
+    assert engine.preview_retroactive(rule, conn=conn)[0][2].category_id == otros
+    engine.apply_retroactive(rule, [t_id], conn=conn)
+    t = tx(conn, t_id)
+    assert (t.display_concept, t.concept_source) == ("Nómina", "rule")
+    assert (t.category_id, t.category_source, t.category_rule_id) == (otros, "ai", None)
+    engine.recompute_all(conn=conn)
+    t = tx(conn, t_id)
+    assert (t.category_id, t.category_source, t.category_rule_id) == (otros, "ai", None)
+    engine.delete_rule(rule.id, conn=conn)
+    assert (tx(conn, t_id).category_id, tx(conn, t_id).category_source) == (otros, "ai")
+
+
+def test_rule_category_replaces_ai_category(conn, add):
+    t_id, other = add("INGRESO MENSUAL", 185000), add("RECIBO LUZ", -6430)
+    otros, nomina = cat(conn, "Otros"), cat(conn, "Nómina")
+    set_ai_categories(conn, {t_id: otros, other: otros})
+    rule = make_rule(conn, conditions=[contains("ingreso")], actions=[categorize(nomina)])
+    preview = engine.preview_retroactive(rule, conn=conn)
+    assert [(t.id, before.category_id, after.category_id) for t, before, after in preview] == [
+        (t_id, otros, nomina)]
+    assert engine.apply_retroactive(rule, [t_id], conn=conn) == 1
+    t = tx(conn, t_id)
+    assert (t.category_id, t.category_source, t.category_rule_id) == (nomina, "rule", rule.id)
+    assert (tx(conn, other).category_id, tx(conn, other).category_source) == (otros, "ai")
+    assert engine.recompute_all(conn=conn) == 1
+    assert (tx(conn, other).category_id, tx(conn, other).category_source) == (otros, "ai")
+
+
+def test_ai_category_with_rule_without_preview_projects_current(conn, add):
+    t_id = add("BIZUM CENA")
+    ocio = cat(conn, "Ocio")
+    set_ai_categories(conn, {t_id: ocio})
+    tag = services.create_tag(conn, "bizum")
+    draft = Rule(0, "borrador", True, 100, "all", [contains("bizum")],
+                 [{"type": "add_tags", "value": [tag.id]}], False, "")
+    [(_, before, after)] = engine.preview_retroactive(draft, conn=conn)
+    assert (before.category_id, after.category_id) == (ocio, ocio)
+    assert (before.tag_ids, after.tag_ids) == ((), (tag.id,))
+
+
+def test_revert_ai_category(conn, add):
+    t_id = add("BIZUM CENA")
+    set_ai_categories(conn, {t_id: cat(conn, "Ocio")})
+    engine.revert_to_original(t_id, ["category"], conn=conn)
+    t = tx(conn, t_id)
+    assert (t.category_id, t.category_source, t.category_rule_id) == (None, "none", None)
 
 
 # ------------------------------------------------------------ validación

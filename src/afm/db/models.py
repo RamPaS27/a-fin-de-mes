@@ -180,6 +180,7 @@ class TransactionFilter:
     tag_id: int | None = None
     text: str | None = None
     kind: str | None = None  # 'income' (importe > 0), 'expense' (importe < 0) o None (todos)
+    pending_review: bool = False  # solo los de categoría propuesta por la IA sin revisar
 
 
 @dataclass(frozen=True, slots=True)

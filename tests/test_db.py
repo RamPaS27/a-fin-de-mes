@@ -7,11 +7,14 @@ from afm.db.connection import connect
 from afm.db.migrations import APPLICATION_ID, LATEST_VERSION, MIGRATIONS
 from afm.db.models import NewTransaction, TransactionFilter
 from afm.db.transactions import (
+    accept_ai_categories,
+    count_pending_review,
     count_transactions,
     get_transaction,
     insert_transaction,
     insert_transactions,
     list_transactions,
+    set_ai_categories,
     set_category_many,
     set_tags_many,
     set_transaction_tags,
@@ -272,12 +275,157 @@ def test_import_older_version_gets_migrated(tmp_path):
     c = sqlite3.connect(old)
     c.executescript(f"PRAGMA application_id = {APPLICATION_ID};")
     c.executescript(f"BEGIN;{MIGRATIONS[0]}PRAGMA user_version = 1;COMMIT;")
+    c.execute("PRAGMA foreign_keys = ON")
+    c.execute("INSERT INTO accounts (id, name) VALUES (1, 'Cuenta')")
+    c.execute("INSERT INTO imports (id, account_id, filename, file_sha256) VALUES (1, 1, 'a', 'x')")
+    c.execute("INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents, "
+              "original_concept, raw_json, dedupe_key) VALUES (1, 1, 1, '2026-01-01', -100, "
+              "'X', '{}', 'k')")
+    c.execute("INSERT INTO tags (id, name) VALUES (1, 'viaje')")
+    c.execute("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (1, 1)")
+    c.commit()
     c.close()
     target = tmp_path / "t" / "afm.sqlite"
-    backup.import_database(old, target)
+    backup.import_database(old, target)  # migra con una conexión sin foreign_keys
     c2 = connect(target)
-    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION
+    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 4
+    assert [t.name for t in get_transaction(c2, 1).tags] == ["viaje"]
+    assert c2.execute("PRAGMA foreign_key_check").fetchall() == []
     c2.close()
+
+
+def _v3_database(path):
+    """BD en versión 3 con un movimiento categorizado por regla, notas y etiquetas."""
+    c = sqlite3.connect(path, isolation_level=None)
+    c.execute("PRAGMA foreign_keys = ON")
+    c.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    for i in range(3):
+        c.executescript(f"BEGIN;{MIGRATIONS[i]}PRAGMA user_version = {i + 1};COMMIT;")
+    c.executescript("""
+        INSERT INTO accounts (id, name) VALUES (1, 'Cuenta');
+        INSERT INTO imports (id, account_id, filename, file_sha256) VALUES (1, 1, 'a.csv', 'x');
+        INSERT INTO imports (id, account_id, filename, file_sha256) VALUES (2, 1, 'b.csv', 'y');
+        INSERT INTO rules (id, name, conditions_json, actions_json) VALUES (1, 'Súper', '[]', '[]');
+        INSERT INTO tags (id, name) VALUES (1, 'viaje'), (2, 'fijo');
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key, category_id, category_source,
+            category_rule_id, notes, notes_source, notes_rule_id)
+            VALUES (1, 1, 1, '2026-01-05', -1250, 'MERCADONA', '{}', 'k1', 2, 'rule', 1,
+                    'de regla', 'rule', 1);
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key, notes, notes_source)
+            VALUES (2, 1, 1, '2026-01-06', -500, 'CINE', '{}', 'k2', 'mía', 'manual');
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key)
+            VALUES (3, 1, 2, '2026-01-07', 150000, 'NÓMINA', '{}', 'k3');
+        INSERT INTO transaction_tags (transaction_id, tag_id, source) VALUES
+            (1, 1, 'manual'), (1, 2, 'rule'), (2, 1, 'manual'), (3, 2, 'manual');
+    """)
+    c.close()
+
+
+def test_migration_v3_to_v4_keeps_rows_tags_and_cascades(tmp_path):
+    db = tmp_path / "afm.sqlite"
+    _v3_database(db)
+    c = connect(db)
+    try:
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert c.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 3
+        assert c.execute("SELECT COUNT(*) FROM transaction_tags").fetchone()[0] == 4
+        t1, t2 = get_transaction(c, 1), get_transaction(c, 2)
+        assert (t1.category_id, t1.category_source, t1.category_rule_id) == (2, "rule", 1)
+        assert (t1.notes, t1.notes_source, t1.notes_rule_id) == ("de regla", "rule", 1)
+        assert [(g.name, g.source) for g in t1.tags] == [("fijo", "rule"), ("viaje", "manual")]
+        assert (t2.notes, t2.notes_source, t2.display_concept) == ("mía", "manual", "CINE")
+        names = {r[0] for r in c.execute(
+            "SELECT name FROM sqlite_master WHERE tbl_name = 'transactions' AND type = 'index'")}
+        assert {"idx_transactions_op_date", "idx_transactions_category_id",
+                "idx_transactions_import_id"} <= names
+        assert c.execute("SELECT name FROM sqlite_master WHERE name = 'transactions_new'"
+                         ).fetchone() is None
+        # el CHECK admite 'ai' y sigue rechazando valores desconocidos
+        c.execute("UPDATE transactions SET category_source = 'ai' WHERE id = 3")
+        with pytest.raises(sqlite3.IntegrityError):
+            c.execute("UPDATE transactions SET category_source = 'otro' WHERE id = 3")
+        with pytest.raises(sqlite3.IntegrityError):  # UNIQUE (account_id, dedupe_key)
+            c.execute("INSERT INTO transactions (account_id, import_id, op_date, amount_cents, "
+                      "original_concept, raw_json, dedupe_key) "
+                      "VALUES (1, 1, '2026-01-01', 1, 'x', '{}', 'k1')")
+        # las claves foráneas siguen vivas: borrar un lote borra sus movimientos y etiquetas
+        services.delete_import(c, 1)
+        assert [r[0] for r in c.execute("SELECT id FROM transactions")] == [3]
+        assert [tuple(r) for r in c.execute(
+            "SELECT transaction_id, tag_id FROM transaction_tags")] == [(3, 2)]
+        services.delete_rule(c, 1)  # ON DELETE SET NULL sobre la tabla rehecha
+        services.delete_import(c, 2)
+        assert c.execute("SELECT COUNT(*) FROM transaction_tags").fetchone()[0] == 0
+    finally:
+        c.close()
+
+
+def test_migrate_restores_foreign_keys_off(tmp_path):
+    db = tmp_path / "afm.sqlite"
+    _v3_database(db)
+    c = connect(db, run_migrations=False)
+    c.execute("PRAGMA foreign_keys = OFF")
+    from afm.db.migrations import migrate
+    assert migrate(c) == LATEST_VERSION
+    assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 0
+    c.close()
+
+
+def test_migrate_rolls_back_on_broken_foreign_keys(tmp_path):
+    db = tmp_path / "afm.sqlite"
+    _v3_database(db)
+    c = sqlite3.connect(db, isolation_level=None)
+    c.execute("PRAGMA foreign_keys = OFF")
+    c.execute("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (99, 1)")  # huérfana
+    c.execute("PRAGMA foreign_keys = ON")
+    from afm.db.migrations import migrate
+    with pytest.raises(RuntimeError):
+        migrate(c)
+    assert not c.in_transaction
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert c.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 3
+    c.close()
+
+
+def test_ai_categories(conn):
+    acc, imp = _setup(conn)
+    ids = [insert_transaction(conn, _tx(acc, imp, str(i))) for i in range(4)]
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    super_ = services.get_category_by_name(conn, "Supermercado").id
+    update_transaction(conn, ids[1], category_id=super_)  # el usuario se adelantó
+    conn.execute("UPDATE transactions SET category_id = ?, category_source = 'rule' "
+                 "WHERE id = ?", (super_, ids[2]))  # una regla se adelantó
+    assert set_ai_categories(conn, {i: ocio for i in ids[:3]}) == 1
+    got = {t.id: t for t in list_transactions(conn)}
+    assert [(got[i].category_id, got[i].category_source) for i in ids] == [
+        (ocio, "ai"), (super_, "manual"), (super_, "rule"), (None, "none")]
+    assert got[ids[0]].category_rule_id is None
+    assert set_ai_categories(conn, {ids[0]: super_}) == 0  # tampoco pisa lo de la IA
+    assert set_ai_categories(conn, {}) == 0
+
+    assert count_pending_review(conn) == 1
+    assert {t.id for t in list_transactions(conn, TransactionFilter(pending_review=True))} == {
+        ids[0]}
+    assert count_transactions(conn, TransactionFilter(pending_review=True,
+                                                      category_id=ocio)) == 1
+    assert count_transactions(conn, TransactionFilter(pending_review=True,
+                                                      uncategorized=True)) == 0
+
+    set_ai_categories(conn, {ids[3]: ocio})
+    assert accept_ai_categories(conn, [ids[0], ids[0], ids[1]]) == 1  # ids[1] no era de la IA
+    assert (get_transaction(conn, ids[0]).category_id,
+            get_transaction(conn, ids[0]).category_source) == (ocio, "manual")
+    assert count_pending_review(conn) == 1
+    # cambiar a mano la categoría propuesta también la deja como manual
+    update_transaction(conn, ids[3], category_id=super_)
+    tx = get_transaction(conn, ids[3])
+    assert (tx.category_id, tx.category_source) == (super_, "manual")
+    assert count_pending_review(conn) == 0
 
 
 def test_paths_portable(tmp_path, monkeypatch):

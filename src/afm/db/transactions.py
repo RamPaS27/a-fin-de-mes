@@ -79,6 +79,8 @@ def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
     elif f.category_id is not None:
         cl.append("t.category_id = ?")
         args.append(f.category_id)
+    if f.pending_review:
+        cl.append("t.category_source = 'ai'")
     if f.kind == "income":
         cl.append("t.amount_cents > 0")
     elif f.kind == "expense":
@@ -202,6 +204,46 @@ def update_transaction(conn: sqlite3.Connection, tx_id: int, *, concept: str | N
         return
     sets.append("updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')")
     conn.execute(f"UPDATE transactions SET {', '.join(sets)} WHERE id = ?", [*args, tx_id])
+
+
+def set_ai_categories(conn: sqlite3.Connection, assignments: dict[int, int]) -> int:
+    """Aplica las categorías propuestas por la IA (``{id de movimiento: id de categoría}``).
+
+    Solo toca los movimientos que siguen sin categoría (``category_source = 'none'``): no pisa
+    lo que el usuario o una regla hayan puesto mientras se esperaba la respuesta. Atómico.
+    Devuelve cuántos movimientos cambiaron.
+    """
+    n = 0
+    with transaction(conn):
+        for tx_id, category_id in assignments.items():
+            n += conn.execute(
+                "UPDATE transactions SET category_id = ?, category_source = 'ai', "
+                "category_rule_id = NULL, "
+                "updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime') "
+                "WHERE id = ? AND category_id IS NULL AND category_source = 'none'",
+                (category_id, tx_id)).rowcount
+    return n
+
+
+def accept_ai_categories(conn: sqlite3.Connection, tx_ids: Iterable[int]) -> int:
+    """Da por buenas las categorías propuestas por la IA (pasan a origen manual).
+
+    Ignora los movimientos cuyo origen ya no es ``'ai'``. Devuelve cuántos cambiaron.
+    """
+    n = 0
+    with transaction(conn):
+        for tx_id in dict.fromkeys(tx_ids):
+            n += conn.execute(
+                "UPDATE transactions SET category_source = 'manual', "
+                "updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime') "
+                "WHERE id = ? AND category_source = 'ai'", (tx_id,)).rowcount
+    return n
+
+
+def count_pending_review(conn: sqlite3.Connection) -> int:
+    """Movimientos con categoría propuesta por la IA que el usuario aún no ha revisado."""
+    return conn.execute(
+        "SELECT COUNT(*) FROM transactions WHERE category_source = 'ai'").fetchone()[0]
 
 
 def set_transaction_tags(conn: sqlite3.Connection, tx_id: int, tag_ids: Sequence[int],

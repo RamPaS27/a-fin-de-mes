@@ -31,7 +31,9 @@ se acumulan. Si una regla que coincide tiene ``stop_processing``, no se evalúa 
 La evaluación parte siempre del concepto original (o del concepto manual si lo hay), nunca
 de lo que dejó una ejecución anterior de las reglas, y solo ``display_concept`` ve el
 concepto fijado por reglas anteriores de la misma pasada. Los campos con origen ``manual``
-no se tocan jamás.
+no se tocan jamás. La categoría con origen ``ai`` (propuesta por la IA, sin revisar) cuenta
+como «sin regla»: se conserva si ninguna regla fija categoría y, si alguna lo hace, la regla
+manda (origen ``rule``).
 """
 from __future__ import annotations
 
@@ -454,12 +456,16 @@ def _state(tx: Transaction) -> TxnState:
 
 
 def _projected(tx: Transaction, ch: Changes) -> TxnState:
-    """Estado que tendría `tx` tras aplicar `ch` (lo manual se conserva)."""
+    """Estado que tendría `tx` tras aplicar `ch` (lo manual se conserva; la categoría de la IA,
+    solo si ninguna regla fija otra)."""
     if tx.concept_source == "manual":
         concept = tx.display_concept
     else:
         concept = ch.concept if ch.concept is not None else tx.original_concept
-    category = tx.category_id if tx.category_source == "manual" else ch.category_id
+    if tx.category_source == "manual" or (tx.category_source == "ai" and ch.category_id is None):
+        category = tx.category_id  # lo manual se queda; lo de la IA, si ninguna regla lo fija
+    else:
+        category = ch.category_id
     notes = tx.notes if tx.notes_source == "manual" else ch.notes
     tags = {t.id for t in tx.tags if t.source == "manual"} | set(ch.tag_ids)
     return TxnState(concept, category, notes, tuple(sorted(tags)))
@@ -501,8 +507,8 @@ def recompute_all(*, conn: sqlite3.Connection | None = None) -> int:
     """Deshace todo lo que hicieron las reglas y las vuelve a aplicar desde cero.
 
     Los campos con origen ``rule`` vuelven a su valor original, se quitan las etiquetas con
-    source ``rule`` y se reaplican las reglas activas. Devuelve cuántos movimientos quedan
-    modificados por alguna regla.
+    source ``rule`` y se reaplican las reglas activas (la categoría de la IA se conserva salvo
+    que una regla fije otra). Devuelve cuántos movimientos quedan modificados por alguna regla.
     """
     with use_connection(conn) as c, transaction(c):
         c.execute("DELETE FROM transaction_tags WHERE source = 'rule'")

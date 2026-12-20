@@ -164,7 +164,60 @@ CREATE UNIQUE INDEX idx_recurring_exclusions_key
     ON recurring_exclusions(concept_key, COALESCE(category_id, 0));
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3]
+# V4: `category_source` admite 'ai' (categoría propuesta por la IA, pendiente de revisar).
+# SQLite no permite cambiar un CHECK: se rehace la tabla (con foreign_keys desactivado,
+# lo hace `migrate`, para que DROP TABLE no borre en cascada `transaction_tags`).
+_V4 = """
+DROP VIEW v_transactions;
+CREATE TABLE transactions_new (
+    id               INTEGER PRIMARY KEY,
+    account_id       INTEGER NOT NULL REFERENCES accounts(id),
+    import_id        INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+    op_date          TEXT NOT NULL,
+    value_date       TEXT,
+    amount_cents     INTEGER NOT NULL,
+    balance_cents    INTEGER,
+    original_concept TEXT NOT NULL,
+    raw_json         TEXT NOT NULL,
+    concept          TEXT,
+    category_id      INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    notes            TEXT,
+    concept_source   TEXT NOT NULL DEFAULT 'original'
+                     CHECK (concept_source IN ('original', 'rule', 'manual')),
+    category_source  TEXT NOT NULL DEFAULT 'none'
+                     CHECK (category_source IN ('none', 'rule', 'manual', 'ai')),
+    concept_rule_id  INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+    category_rule_id INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+    dedupe_key       TEXT NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    notes_source     TEXT NOT NULL DEFAULT 'none'
+                     CHECK (notes_source IN ('none', 'rule', 'manual')),
+    notes_rule_id    INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+    UNIQUE (account_id, dedupe_key)
+);
+INSERT INTO transactions_new (
+    id, account_id, import_id, op_date, value_date, amount_cents, balance_cents,
+    original_concept, raw_json, concept, category_id, notes, concept_source, category_source,
+    concept_rule_id, category_rule_id, dedupe_key, created_at, updated_at, notes_source,
+    notes_rule_id)
+SELECT
+    id, account_id, import_id, op_date, value_date, amount_cents, balance_cents,
+    original_concept, raw_json, concept, category_id, notes, concept_source, category_source,
+    concept_rule_id, category_rule_id, dedupe_key, created_at, updated_at, notes_source,
+    notes_rule_id
+FROM transactions;
+DROP TABLE transactions;
+ALTER TABLE transactions_new RENAME TO transactions;
+CREATE INDEX idx_transactions_op_date ON transactions(op_date);
+CREATE INDEX idx_transactions_category_id ON transactions(category_id);
+CREATE INDEX idx_transactions_import_id ON transactions(import_id);
+CREATE VIEW v_transactions AS
+SELECT t.*, COALESCE(t.concept, t.original_concept) AS display_concept
+FROM transactions t;
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4]
 LATEST_VERSION = len(MIGRATIONS)
 
 
@@ -173,17 +226,40 @@ def get_version(conn: sqlite3.Connection) -> int:
 
 
 def migrate(conn: sqlite3.Connection) -> int:
-    """Aplica las migraciones pendientes (cada una atómica). Devuelve la versión final."""
+    """Aplica las migraciones pendientes (cada una atómica). Devuelve la versión final.
+
+    Desactiva `foreign_keys` mientras migra (algunos pasos rehacen tablas y DROP TABLE
+    borraría en cascada las filas que las referencian), comprueba la integridad referencial
+    antes de confirmar cada paso y deja el pragma como estaba.
+    """
     version = get_version(conn)
     if version > LATEST_VERSION:
         raise RuntimeError(f"user_version {version} > {LATEST_VERSION}")
     # Evita ejecutar nada si ya está al día (y no toca application_id ajeno).
     if version == LATEST_VERSION:
         return version
-    conn.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-    for i in range(version, LATEST_VERSION):
-        # executescript hace COMMIT previo; el BEGIN/COMMIT explícito lo hace atómico.
-        conn.executescript(
-            f"BEGIN;\n{MIGRATIONS[i]}\nPRAGMA user_version = {i + 1};\nCOMMIT;"
-        )
+    if conn.in_transaction:
+        # PRAGMA foreign_keys no tiene efecto dentro de una transacción.
+        raise RuntimeError("migrate() no puede ejecutarse dentro de una transacción")
+    fk_prev = int(conn.execute("PRAGMA foreign_keys").fetchone()[0])
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        for i in range(version, LATEST_VERSION):
+            # executescript hace COMMIT previo; el BEGIN explícito lo hace atómico y la
+            # transacción sigue abierta para comprobar las claves foráneas antes del COMMIT.
+            try:
+                conn.executescript(f"BEGIN;\n{MIGRATIONS[i]}\nPRAGMA user_version = {i + 1};")
+                bad = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if bad:
+                    raise RuntimeError(
+                        f"La migración a la versión {i + 1} rompe claves foráneas: "
+                        f"{[tuple(r) for r in bad[:5]]}")
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+    finally:
+        conn.execute(f"PRAGMA foreign_keys = {'ON' if fk_prev else 'OFF'}")
     return LATEST_VERSION
