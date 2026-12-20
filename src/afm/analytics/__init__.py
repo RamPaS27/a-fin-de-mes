@@ -6,6 +6,7 @@ naturaleza «transferencia» y aceptan `cuentas` (ids de cuenta; ``None`` = toda
 from afm.analytics.anomalies import Anomalies, CategoryAnomaly, TransactionAnomaly, detect_anomalies
 from afm.analytics.export import export_month_close
 from afm.analytics.fixed import Candidate, Occurrence, find_candidates, occurrences, suggest_links
+from afm.analytics.forecast import Forecast, ForecastMonth, forecast
 from afm.analytics.recurring import (
     RecurringCharge,
     detect_recurring,
@@ -58,6 +59,8 @@ __all__ = [
     "CategoryTrend",
     "Comparison",
     "ConceptSpend",
+    "Forecast",
+    "ForecastMonth",
     "MetricTrend",
     "MonthCloseReport",
     "MonthSummary",
@@ -76,6 +79,7 @@ __all__ = [
     "exclude_recurring",
     "export_month_close",
     "find_candidates",
+    "forecast",
     "include_recurring",
     "linear_trend",
     "list_recurring_exclusions",
