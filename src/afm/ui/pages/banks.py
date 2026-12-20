@@ -123,7 +123,8 @@ class BanksPage(QWidget):
                     conn, v.name, file_kind=v.file_kind, sheet_name=v.sheet_name,
                     header_row=v.header_row, mapping=v.mapping, date_format=v.date_format,
                     decimal_sep=v.decimal_sep, thousands_sep=v.thousands_sep,
-                    amount_mode=v.amount_mode, invert_sign=v.invert_sign)
+                    amount_mode=v.amount_mode, invert_sign=v.invert_sign,
+                    header_signature=v.header_signature)
         except sqlite3.IntegrityError:
             self._report(self.tr("Ya existe un perfil llamado «{}».").format(v.name))
             return
@@ -147,6 +148,7 @@ class BanksPage(QWidget):
         profile.date_format, profile.decimal_sep = v.date_format, v.decimal_sep
         profile.thousands_sep, profile.amount_mode = v.thousands_sep, v.amount_mode
         profile.invert_sign = v.invert_sign
+        profile.header_signature = v.header_signature
         try:
             with open_db(self._db_path) as conn:
                 services.update_profile(conn, profile)

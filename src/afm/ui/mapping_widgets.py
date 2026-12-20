@@ -1,11 +1,23 @@
 """Piezas compartidas por el editor de perfiles y el asistente de importación."""
 from __future__ import annotations
 
-import re
+from collections.abc import Sequence
 from datetime import date
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QSpinBox, QWidget
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QHBoxLayout,
+    QSpinBox,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionComboBox,
+    QStylePainter,
+    QWidget,
+)
 
 from afm.i18n import tr
 from afm.importing.mapping import LOW_CONFIDENCE, role_label
@@ -47,24 +59,10 @@ def column_letter(j: int) -> str:
     return s
 
 
-def parse_columns(text: str) -> list[int]:
-    """«A, C» → [0, 2]. Lanza ValueError si algún elemento no es una columna válida."""
-    out: list[int] = []
-    for part in re.split(r"[\s,;]+", text.strip()):
-        if not part:
-            continue
-        if not re.fullmatch(r"[A-Za-z]{1,3}", part):
-            raise ValueError(part)
-        n = 0
-        for ch in part.upper():
-            n = n * 26 + ord(ch) - 64
-        if (n - 1) not in out:
-            out.append(n - 1)
-    return out
-
-
-def format_columns(cols: list[int]) -> str:
-    return ", ".join(column_letter(j) for j in cols)
+def column_label(j: int, name: str = "") -> str:
+    """«Nombre (C)» para la columna `j`, o solo «C» si no tiene nombre."""
+    letter = column_letter(j)
+    return f"{name} ({letter})" if name else letter
 
 
 def confidence_level(value: float | None) -> str:
@@ -180,3 +178,107 @@ class MappingOptions(QWidget):
             "amount_mode": str(self.amount_mode.currentData()),
             "invert_sign": self.invert_sign.isChecked(),
         }
+
+
+_NAME_ROLE = Qt.UserRole + 1  # nombre (o letra) para mostrar en el texto del desplegable
+_RAW_NAME_ROLE = Qt.UserRole + 2  # nombre tal cual ("" si la columna no tiene)
+
+
+class ColumnMultiCombo(QComboBox):
+    """Desplegable con casillas para elegir varias columnas (por número, desde 0).
+
+    No se cierra al marcar y muestra los nombres elegidos unidos por «, »."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._model = QStandardItemModel(self)
+        self.setModel(self._model)
+        self.view().setItemDelegate(QStyledItemDelegate(self.view()))
+        self.view().installEventFilter(self)
+        self.view().viewport().installEventFilter(self)
+        self._model.itemChanged.connect(self._item_changed)
+        self._loading = False
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(18)
+
+    # --- contenido
+    def set_columns(self, names: Sequence[str]) -> None:
+        """Una casilla por columna (`names[j]` es el nombre, "" si no tiene). Conserva lo marcado
+        por número; una columna marcada fuera de la lista se añade con su letra."""
+        self._fill(names, self.checked_columns())
+
+    def checked_columns(self) -> list[int]:
+        return [int(self._model.item(i).data(Qt.UserRole)) for i in range(self._model.rowCount())
+                if self._model.item(i).checkState() == Qt.Checked]
+
+    def set_checked_columns(self, cols: Sequence[int]) -> None:
+        before = self.checked_columns()
+        self._fill(self._names_by_column(), list(cols))
+        if before != self.checked_columns():
+            self.changed.emit()
+
+    def _names_by_column(self) -> list[str]:
+        """Nombres reales de las columnas actuales (sin las entradas añadidas por número)."""
+        out: list[str] = []
+        for i in range(self._model.rowCount()):
+            item = self._model.item(i)
+            if int(item.data(Qt.UserRole)) == len(out):
+                out.append(str(item.data(_RAW_NAME_ROLE) or ""))
+        return out
+
+    def _fill(self, names: Sequence[str], checked: Sequence[int]) -> None:
+        self._loading = True
+        try:
+            self._model.clear()
+            cols = list(range(len(names))) + sorted({c for c in checked if c >= len(names)})
+            for j in cols:
+                name = names[j] if j < len(names) else ""
+                item = QStandardItem(column_label(j, name))
+                item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+                item.setCheckState(Qt.Checked if j in checked else Qt.Unchecked)
+                item.setData(j, Qt.UserRole)
+                item.setData(name or column_letter(j), _NAME_ROLE)
+                item.setData(name, _RAW_NAME_ROLE)
+                self._model.appendRow(item)
+        finally:
+            self._loading = False
+        self.update()
+
+    # --- interacción
+    def _item_changed(self, _item: QStandardItem) -> None:
+        if self._loading:
+            return
+        self.update()
+        self.changed.emit()
+
+    def _toggle(self, row: int) -> None:
+        item = self._model.item(row)
+        if item is not None:
+            item.setCheckState(Qt.Unchecked if item.checkState() == Qt.Checked else Qt.Checked)
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        view = self.view()
+        if obj is view.viewport() and event.type() == QEvent.MouseButtonRelease:
+            index = view.indexAt(event.position().toPoint())
+            if index.isValid():
+                self._toggle(index.row())
+            return True  # el popup sigue abierto
+        if obj is view and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Space:
+            self._toggle(view.currentIndex().row())
+            return True
+        return super().eventFilter(obj, event)
+
+    def display_text(self) -> str:
+        names = [str(self._model.item(i).data(_NAME_ROLE)) for i in range(self._model.rowCount())
+                 if self._model.item(i).checkState() == Qt.Checked]
+        return ", ".join(names) if names else self.tr("(ninguna)")
+
+    def paintEvent(self, _event: object) -> None:
+        painter = QStylePainter(self)
+        opt = QStyleOptionComboBox()
+        self.initStyleOption(opt)
+        opt.currentText = self.display_text()
+        painter.drawComplexControl(QStyle.CC_ComboBox, opt)
+        painter.drawControl(QStyle.CE_ComboBoxLabel, opt)

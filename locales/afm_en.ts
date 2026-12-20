@@ -571,55 +571,55 @@ Detalles en el registro:
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="28"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="40"/>
         <source>Mapping</source>
         <comment>Fecha en que se hizo el movimiento. Obligatoria. Ejemplo: 31/12/2024.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="29"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="41"/>
         <source>Mapping</source>
         <comment>Fecha en que el banco aplica el movimiento al saldo. Opcional.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="30"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="42"/>
         <source>Mapping</source>
         <comment>Texto que describe el movimiento (comercio, transferencia…). Obligatorio. Puedes elegir varias columnas: se unen con un espacio.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="31"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="43"/>
         <source>Mapping</source>
         <comment>Importe con signo: negativo en los gastos y positivo en los ingresos. Obligatorio en el modo «Una columna de importe». Ejemplo: -12,50.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="32"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="44"/>
         <source>Mapping</source>
         <comment>Solo en el modo «Columnas de cargo y de abono»: lo que sale de la cuenta. El signo da igual: se toma siempre como gasto.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="33"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="45"/>
         <source>Mapping</source>
         <comment>Solo en el modo «Columnas de cargo y de abono»: lo que entra en la cuenta.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="34"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="46"/>
         <source>Mapping</source>
         <comment>Saldo de la cuenta después del movimiento. Opcional; sirve para comprobar los importes.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="35"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="47"/>
         <source>Mapping</source>
         <comment>Divisa del movimiento (EUR, USD…). Opcional e informativa.</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="36"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="48"/>
         <source>Mapping</source>
         <comment>Columnas que no se usan.</comment>
         <translation type="unfinished"></translation>
@@ -628,42 +628,42 @@ Detalles en el registro:
 <context>
     <name>AccountDialog</name>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="57"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="86"/>
         <source>Nueva cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="58"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="87"/>
         <source>Editar cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="64"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="93"/>
         <source>(sin perfil)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="79"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="108"/>
         <source>Nombre</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="80"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="109"/>
         <source>IBAN</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="81"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="110"/>
         <source>Divisa</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="82"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="111"/>
         <source>Perfil de banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="90"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="119"/>
         <source>El nombre de la cuenta no puede estar vacío.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1240,38 +1240,38 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="128"/>
-        <location filename="../src/afm/ui/pages/banks.py" line="154"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="129"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="156"/>
         <source>Ya existe un perfil llamado «{}».</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="164"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="166"/>
         <source>Borrar perfil</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="165"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="167"/>
         <source>¿Borrar el perfil «{}»? Las cuentas que lo usan se quedarán sin perfil.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="215"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="217"/>
         <source>La cuenta «{}» tiene importaciones. Deshazlas antes en la página «Importar» para poder borrarla.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="218"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="220"/>
         <source>Borrar cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="219"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="221"/>
         <source>¿Borrar la cuenta «{}»?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/banks.py" line="225"/>
+        <location filename="../src/afm/ui/pages/banks.py" line="227"/>
         <source>La cuenta «{}» tiene datos asociados y no se puede borrar.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1563,6 +1563,14 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="108"/>
         <source>Color:</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ColumnMultiCombo</name>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="276"/>
+        <source>(ninguna)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1898,77 +1906,77 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>MappingOptions</name>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="101"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="99"/>
         <source>Sin cabecera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="109"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="107"/>
         <source>Coma (1.234,56)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="110"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="108"/>
         <source>Punto (1,234.56)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="113"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="111"/>
         <source>Una columna de importe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="114"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="112"/>
         <source>Columnas de cargo y de abono</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="116"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="114"/>
         <source>Invertir el signo del importe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="118"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="116"/>
         <source>Número de la fila del archivo (contando desde 1) que tiene los títulos de las columnas. Elige «Sin cabecera» si los datos empiezan directamente. Si la cabecera cambia de fila, se busca por sus títulos.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="119"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="117"/>
         <source>Cómo escribe el banco las fechas cuando son texto. Las celdas que Excel guarda como fecha se leen bien con cualquier formato.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="120"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="118"/>
         <source>Carácter que separa los céntimos: coma en 1.234,56 y punto en 1,234.56.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="121"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="119"/>
         <source>Una columna: un único importe con signo. Cargo y abono: dos columnas, una para lo que sale y otra para lo que entra.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="122"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="120"/>
         <source>Márcalo si el banco muestra los gastos en positivo y los ingresos en negativo.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="129"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="127"/>
         <source>Fila de cabecera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="130"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="128"/>
         <source>Formato de fecha</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="131"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="129"/>
         <source>Separador decimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="132"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="130"/>
         <source>Modo del importe</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2163,52 +2171,102 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>ProfileDialog</name>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="121"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="163"/>
         <source>Nuevo perfil de banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="122"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="164"/>
         <source>Editar perfil de banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="127"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="172"/>
         <source>(la primera con datos)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="132"/>
-        <source>Columnas de cada rol (letras, p. ej. A o B, C)</source>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="173"/>
+        <source>Solo para Excel con varias hojas: nombre de la hoja con los movimientos. Si lo dejas vacío, se usa la primera hoja con datos.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="136"/>
-        <source>varias columnas permitidas</source>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="179"/>
+        <source>Columnas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="157"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="208"/>
+        <source>Pega aquí la línea de títulos y dos o tres movimientos, copiados del CSV o de Excel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="210"/>
+        <source>Detectar columnas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
+        <source>Fecha</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
+        <source>Fecha valor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
+        <source>Concepto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
+        <source>Importe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="215"/>
+        <source>Saldo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="215"/>
+        <source>Errores</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="224"/>
+        <source>Probar con un ejemplo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="325"/>
+        <source>(ninguna)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="366"/>
+        <source>Pega un ejemplo para ver aquí cómo se leería.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="402"/>
+        <source>{} movimientos leídos, {} con errores</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="235"/>
         <source>Nombre</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="158"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="236"/>
         <source>Hoja</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="173"/>
-        <source>Columna no válida para «{}»: {}</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="178"/>
-        <source>«{}» admite una sola columna.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="189"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="430"/>
         <source>El nombre del perfil no puede estar vacío.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3144,14 +3202,14 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>dialog</name>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="30"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="59"/>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="58"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="33"/>
         <source>Aceptar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/bank_dialogs.py" line="31"/>
+        <location filename="../src/afm/ui/bank_dialogs.py" line="60"/>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="59"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="34"/>
         <source>Cancelar</source>
