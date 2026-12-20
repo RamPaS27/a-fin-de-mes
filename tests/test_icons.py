@@ -52,6 +52,7 @@ REQUIRED = [
     "list-plus",
     "circle-alert",
     "circle-help",
+    "scissors",
 ]
 
 

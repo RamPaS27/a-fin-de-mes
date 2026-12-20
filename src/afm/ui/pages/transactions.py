@@ -45,9 +45,10 @@ from PySide6.QtWidgets import (
 
 from afm.ai import categorize
 from afm.ai import config as ai_config
-from afm.db import services, transactions
+from afm.db import services, splits, transactions
 from afm.db.connection import transaction as db_transaction
 from afm.db.models import Account, Category, Tag, Transaction, TransactionFilter, TransactionTotals
+from afm.db.splits import REMAINDER, NewSplit, SplitLine, split_lines
 from afm.db.taxonomy import category_label
 from afm.i18n import format_date, format_money
 from afm.rules import engine
@@ -65,6 +66,7 @@ from afm.ui.icons import (
     muted_color,
 )
 from afm.ui.rule_dialog import RuleDialog
+from afm.ui.split_dialog import SplitDialog
 from afm.ui.theme import current_theme, theme_manager
 from afm.ui.transaction_dialogs import (
     NO_CATEGORY,
@@ -145,6 +147,7 @@ class TransactionsModel(QAbstractTableModel):
             self.tr("Etiquetas"), self.tr("Importe"), self.tr("Saldo"), self.tr("Notas")]
         self._rule_icon = QIcon()
         self._manual_icon = QIcon()
+        self._split_icon = icon("scissors")  # se recolorea solo con la paleta
         self._ai_icons: dict[str, QIcon] = {}
         self._build_badges()
         theme_manager().theme_changed.connect(self._theme_changed)
@@ -266,7 +269,7 @@ class TransactionsModel(QAbstractTableModel):
         try:
             with open_db(self._db_path) as conn, db_transaction(conn):
                 action(conn)
-        except sqlite3.Error as e:
+        except (sqlite3.Error, ValueError) as e:  # ValueError: partes no válidas
             self.failed.emit(str(e))
             return False
         self.refresh_rows(tx_ids)
@@ -285,6 +288,17 @@ class TransactionsModel(QAbstractTableModel):
     def set_category(self, tx_ids: Sequence[int], category_id: int | None) -> bool:
         return self._write(tx_ids, lambda c: transactions.set_category_many(
             c, tx_ids, category_id))
+
+    def set_splits(self, tx_id: int, parts: Sequence[NewSplit], *,
+                   category_id: int | None = transactions.UNSET) -> bool:
+        """Guarda las partes del movimiento (vacío = quitar la división). Si se da `category_id`,
+        también la categoría del resto (la del movimiento) como categoría manual."""
+        def action(conn: sqlite3.Connection) -> None:
+            splits.set_splits(conn, tx_id, parts)
+            if category_id is not transactions.UNSET:
+                transactions.update_transaction(conn, tx_id, category_id=category_id)
+
+        return self._write([tx_id], action)
 
     def accept_ai(self, tx_ids: Sequence[int]) -> bool:
         """Da por buenas las categorías propuestas por la IA (pasan a «manual»)."""
@@ -341,7 +355,24 @@ class TransactionsModel(QAbstractTableModel):
             return self.tr("Cambiado por una regla")
         return self.tr("Cambiado manualmente")
 
+    def line_category_name(self, category_id: int | None) -> str:
+        cat = self.category_by_id.get(category_id) if category_id else None
+        return category_label(cat, self.category_by_id) if cat else self.tr("Sin categoría")
+
+    def split_line_text(self, line: SplitLine) -> str:
+        """«Supermercado: 30,00 €» o, para el resto, «Resto (Sin categoría): 7,50 €»."""
+        money = format_money(abs(line.amount_cents))
+        name = self.line_category_name(line.category_id)
+        if line.kind == REMAINDER:
+            return self.tr("Resto ({}): {}").format(name, money)
+        return self.tr("{}: {}").format(name, money)
+
+    def split_lines_of(self, tx: Transaction) -> list[SplitLine]:
+        return split_lines(tx.amount_cents, tx.category_id, tx.splits)
+
     def _tooltip(self, tx: Transaction, col: int) -> str:
+        if col == COL_CATEGORY and tx.splits:
+            return "\n".join(self.split_line_text(ln) for ln in self.split_lines_of(tx))
         lines = [self.tr("Concepto original: {}").format(tx.original_concept)]
         origin = self.concept_origin_text(tx)
         if origin and col == COL_CONCEPT:
@@ -369,6 +400,8 @@ class TransactionsModel(QAbstractTableModel):
                     COL_CATEGORY: tx.category_id or NO_CATEGORY,
                     COL_TAGS: [t.id for t in tx.tags]}.get(col)
         if role == Qt.DecorationRole:
+            if col == COL_CATEGORY and tx.splits:
+                return self._split_icon
             if col == COL_CATEGORY and tx.category_source == "ai":
                 cat = self.category_by_id.get(tx.category_id) if tx.category_id else None
                 return self._ai_icon(cat.color if cat else None)
@@ -381,7 +414,8 @@ class TransactionsModel(QAbstractTableModel):
         if role == Qt.ForegroundRole:
             if col == COL_AMOUNT and tx.amount_cents:
                 return QColor(income_color() if tx.amount_cents > 0 else expense_color())
-            if col == COL_CATEGORY and tx.category_id not in self.category_by_id:
+            if (col == COL_CATEGORY and not tx.splits
+                    and tx.category_id not in self.category_by_id):
                 return QColor(muted_color())
         return None
 
@@ -394,8 +428,9 @@ class TransactionsModel(QAbstractTableModel):
         if col == COL_CONCEPT:
             return tx.original_concept if self.show_original else tx.display_concept
         if col == COL_CATEGORY:
-            cat = self.category_by_id.get(tx.category_id) if tx.category_id else None
-            return category_label(cat, self.category_by_id) if cat else self.tr("Sin categoría")
+            if tx.splits:
+                return self.tr("Dividido (%n)", "", len(self.split_lines_of(tx)))
+            return self.line_category_name(tx.category_id)
         if col == COL_TAGS:
             return ", ".join(t.name for t in tx.tags)
         if col == COL_AMOUNT:
@@ -427,14 +462,21 @@ class TransactionsModel(QAbstractTableModel):
 
 # ----------------------------------------------------------------- delegados
 class CategoryDelegate(QStyledItemDelegate):
-    """Edita la categoría con un desplegable con el color de cada una."""
+    """Edita la categoría con un desplegable con el color de cada una. En un movimiento
+    dividido no hay desplegable: avisa con `split_edit_requested` para abrir el diálogo."""
+
+    split_edit_requested = Signal(QModelIndex)
 
     def __init__(self, model: TransactionsModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = model
 
     def createEditor(self, parent: QWidget, option: QStyleOptionViewItem,
-                     index: QModelIndex | QPersistentModelIndex) -> QWidget:
+                     index: QModelIndex | QPersistentModelIndex) -> QWidget | None:
+        tx = index.data(TX_ROLE)
+        if tx is not None and tx.splits:
+            self.split_edit_requested.emit(QModelIndex(index))
+            return None
         combo = QComboBox(parent)
         cats = [c for c in self._model.categories if not c.archived]
         current = index.data(Qt.EditRole)
@@ -606,7 +648,8 @@ class TransactionsPage(QWidget):
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setItemDelegateForColumn(COL_CATEGORY, CategoryDelegate(self.model, self.table))
+        self.category_delegate = CategoryDelegate(self.model, self.table)
+        self.table.setItemDelegateForColumn(COL_CATEGORY, self.category_delegate)
         self.table.setItemDelegateForColumn(COL_TAGS, TagsDelegate(self.table))
         self._set_initial_widths()
 
@@ -655,6 +698,7 @@ class TransactionsPage(QWidget):
             lambda text: messages.warn(self, self.tr("No se ha podido guardar el cambio"), text))
         self.table.customContextMenuRequested.connect(self._show_context_menu)
         self.table.tags_edit_requested.connect(lambda idx: self.edit_tags([idx.row()]))
+        self.category_delegate.split_edit_requested.connect(lambda idx: self.edit_split(idx.row()))
         self.table.verticalScrollBar().valueChanged.connect(self._maybe_fetch_more)
 
         self._building = False
@@ -826,8 +870,16 @@ class TransactionsPage(QWidget):
                        else self.tr("Asignar categoría…"), lambda: self.assign_category(rows))
         menu.addAction(self.tr("Asignar etiquetas a la selección…") if many
                        else self.tr("Asignar etiquetas…"), lambda: self.edit_tags(rows))
-        menu.addSeparator()
         txs = [self.model.transaction_at(r) for r in rows]
+        if not many:
+            tx = txs[0]
+            split: QAction = menu.addAction(
+                self.tr("Editar división…") if tx.splits else self.tr("Dividir…"),
+                lambda: self.edit_split(rows[0]))
+            split.setEnabled(bool(tx.splits) or tx.amount_cents != 0)
+            if tx.splits:
+                menu.addAction(self.tr("Quitar división"), lambda: self.remove_split(rows[0]))
+        menu.addSeparator()
         validate: QAction = menu.addAction(
             self.tr("Validar categorías de la selección") if many else self.tr("Validar categoría"),
             lambda: self.validate_ai_categories(rows))
@@ -859,8 +911,30 @@ class TransactionsPage(QWidget):
 
     def assign_category(self, rows: Sequence[int]) -> None:
         dlg = CategoryDialog([c for c in self.model.categories if not c.archived], len(rows), self)
-        if dlg.exec() == QDialog.Accepted:
-            self.model.set_category(self._selected_ids(rows), dlg.category_id())
+        if dlg.exec() != QDialog.Accepted:
+            return
+        divided = sum(1 for r in rows if self.model.transaction_at(r).splits)
+        if divided and not messages.confirm(
+                self, self.tr("Asignar categoría"),
+                self.tr("%n movimiento(s) de la selección está(n) dividido(s): la categoría "
+                        "solo se aplicará a su resto, no a sus partes. ¿Continuar?", "",
+                        divided)):
+            return
+        self.model.set_category(self._selected_ids(rows), dlg.category_id())
+
+    def edit_split(self, row: int) -> None:
+        """Abre el diálogo de división del movimiento y guarda las partes al aceptar."""
+        tx = self.model.transaction_at(row)
+        dlg = SplitDialog(tx, self.model.categories, self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        if dlg.remainder_category_changed():
+            self.model.set_splits(tx.id, dlg.parts(), category_id=dlg.remainder_category_id())
+        else:
+            self.model.set_splits(tx.id, dlg.parts())
+
+    def remove_split(self, row: int) -> None:
+        self.model.set_splits(self.model.transaction_at(row).id, [])
 
     # ------------------------------------------------------------------- IA
     def _ai_available(self) -> bool:

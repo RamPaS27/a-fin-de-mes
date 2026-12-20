@@ -4,12 +4,18 @@ from datetime import date
 
 import pytest
 from PySide6.QtCore import QDate, Qt
-from PySide6.QtWidgets import QDialog, QLineEdit
+from PySide6.QtWidgets import QAbstractItemView, QDialog, QLineEdit
 
 from afm.db import services
 from afm.db.connection import connect
-from afm.db.models import NewTransaction
-from afm.db.transactions import get_transaction, insert_transaction, set_transaction_tags
+from afm.db.models import NewTransaction, TransactionFilter
+from afm.db.splits import NewSplit, get_splits, set_splits
+from afm.db.transactions import (
+    get_transaction,
+    insert_transaction,
+    set_transaction_tags,
+    transaction_totals,
+)
 from afm.i18n import format_date
 from afm.rules import engine
 from afm.ui import messages
@@ -29,6 +35,7 @@ from afm.ui.pages.transactions import (
     period_range,
 )
 from afm.ui.rule_dialog import RuleDialog
+from afm.ui.split_dialog import SplitDialog
 from afm.ui.theme import current_theme
 from afm.ui.transaction_dialogs import CategoryDialog, RawRowDialog, TagsDialog
 
@@ -882,3 +889,354 @@ def test_filter_by_main_category_includes_subcategories(page, conn, data):
     page.category_combo.setCurrentIndex(page.category_combo.findData(sub.id))
     page.category_combo.setCurrentIndex(page.category_combo.findData(main.id))
     assert page.model.rowCount() == 2
+
+
+# ------------------------------------------------------ división en partes
+def make_dialog(qtbot, conn, tx_id):
+    dlg = SplitDialog(get_transaction(conn, tx_id),
+                      services.list_categories(conn, include_archived=True))
+    qtbot.addWidget(dlg)
+    dlg.show()
+    return dlg
+
+
+def fill_part(dlg, row, amount, category=None, notes=""):
+    dlg.amount_edit(row).setText(amount)
+    if category:
+        dlg.category_combo(row).setCurrentIndex(dlg.category_combo(row).findText(category))
+    dlg.notes_edit(row).setText(notes)
+
+
+def split_merca1(conn, data, *, amounts=(3000, 700)):
+    """merca1 (-42,15 €) dividido en Supermercado y Ocio (resto sin repartir: lo que falte)."""
+    ids, cats, _ = data
+    set_splits(conn, ids["merca1"], [NewSplit(-amounts[0], cats["Supermercado"]),
+                                     NewSplit(-amounts[1], cats["Ocio"], "cine")])
+    return ids["merca1"]
+
+
+def test_split_dialog_header_and_remainder_while_typing(qtbot, conn, data):
+    ids, _cats, _ = data
+    dlg = make_dialog(qtbot, conn, ids["merca1"])
+    assert dlg.date_label.text() == format_date("2024-10-20")
+    assert dlg.concept_label.text() == MERCADONA
+    assert dlg.total_label.text() == "-42,15\u00a0€"
+    assert dlg.part_count() == 0
+    assert dlg.remainder_text() == "42,15\u00a0€" and dlg.status_text() == ""
+    assert dlg.ok_button.isEnabled() and not dlg.remove_button.isEnabled()
+
+    dlg.add_button.click()
+    assert dlg.part_count() == 1
+    dlg.amount_edit(0).setText("30")
+    assert dlg.remainder_cents() == 1215 and dlg.remainder_text() == "12,15\u00a0€"
+    dlg.add_button.click()
+    dlg.amount_edit(1).setText("12,15")
+    assert dlg.remainder_cents() == 0 and dlg.status_text() == "Todo repartido"
+    assert dlg.errors() == [] and dlg.ok_button.isEnabled()
+    dlg.amount_edit(1).setText("1.000,00")  # se pasa
+    assert dlg.remainder_cents() == 4215 - 3000 - 100000
+    assert dlg.status_text() == "" and not dlg.ok_button.isEnabled()
+    assert dlg.error_label.text() and not dlg.error_label.isHidden()
+    dlg.amount_edit(1).setText("5")
+    assert dlg.remainder_cents() == 715 and dlg.error_label.isHidden() and dlg.ok_button.isEnabled()
+    # el resto es la última fila, fija, y se queda al final al añadir y quitar partes
+    assert dlg.table.verticalHeaderItem(dlg.part_count()).text() == "Resto"
+    dlg.remove_part(0)
+    assert dlg.part_count() == 1 and dlg.remainder_cents() == 3715
+    assert dlg.table.verticalHeaderItem(1).text() == "Resto"
+
+
+def test_split_dialog_validation_disables_accept(qtbot, conn, data):
+    ids, *_ = data
+    dlg = make_dialog(qtbot, conn, ids["merca1"])
+    dlg.add_part("0")
+    assert not dlg.ok_button.isEnabled() and "0" in dlg.error_label.text()
+    assert dlg.parts() == []
+    dlg.amount_edit(0).setText("abc")
+    assert not dlg.ok_button.isEnabled()
+    dlg.amount_edit(0).setText("-5")  # se escribe en positivo
+    assert not dlg.ok_button.isEnabled()
+    dlg.amount_edit(0).setText("")
+    assert not dlg.ok_button.isEnabled()
+    dlg.amount_edit(0).setText("43")  # más que el movimiento
+    assert not dlg.ok_button.isEnabled() and dlg.remainder_cents() == -85
+    assert current_theme().error.lower() in dlg.error_label.styleSheet().lower()
+    dlg.accept()  # con errores no se cierra
+    assert dlg.result() != QDialog.Accepted
+    dlg.amount_edit(0).setText("42,15")
+    assert dlg.ok_button.isEnabled() and dlg.remainder_cents() == 0
+    dlg.accept()
+    assert dlg.result() == QDialog.Accepted
+
+
+def test_split_dialog_parts_take_the_sign_of_the_transaction(qtbot, conn, data):
+    ids, cats, _ = data
+    dlg = make_dialog(qtbot, conn, ids["merca1"])  # gasto
+    dlg.add_part()
+    dlg.add_part()
+    fill_part(dlg, 0, "30", "Supermercado")
+    fill_part(dlg, 1, "7,5", None, " cine ")
+    assert [(p.amount_cents, p.category_id, p.notes) for p in dlg.parts()] == [
+        (-3000, cats["Supermercado"], None), (-750, None, "cine")]
+    income = make_dialog(qtbot, conn, ids["nomina"])  # ingreso
+    income.add_part("1.000,50", cats["Supermercado"])
+    assert [p.amount_cents for p in income.parts()] == [100050]
+    assert income.remainder_cents() == 185000 - 100050
+
+
+def test_split_dialog_saves_parts_and_remainder_category(page, qtbot, conn, data, monkeypatch):
+    ids, cats, _ = data
+    tx_id = ids["merca1"]
+
+    def fake_exec(self):
+        self.add_part("30", cats["Supermercado"], "compra")
+        self.add_part("5")
+        i = self.remainder_combo.findText("Ocio")
+        self.remainder_combo.setCurrentIndex(i)
+        assert self.remainder_cents() == 715
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(SplitDialog, "exec", fake_exec)
+    page.edit_split(page.model.row_of(tx_id))
+    saved = get_splits(conn, tx_id)
+    assert [(s.amount_cents, s.category_id, s.notes) for s in saved] == [
+        (-3000, cats["Supermercado"], "compra"), (-500, None, None)]
+    tx = get_transaction(conn, tx_id)
+    assert (tx.category_id, tx.category_source) == (cats["Ocio"], "manual")
+    assert tx.amount_cents == -4215  # el movimiento no cambia
+
+
+def test_split_dialog_keeps_category_source_if_remainder_not_changed(page, conn, data,
+                                                                       monkeypatch):
+    ids, cats, _ = data
+    conn.execute("UPDATE transactions SET category_id = ?, category_source = 'ai' WHERE id = ?",
+                 (cats["Supermercado"], ids["merca1"]))
+
+    def fake_exec(self):
+        self.add_part("10")
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(SplitDialog, "exec", fake_exec)
+    page.edit_split(page.model.row_of(ids["merca1"]))
+    assert get_transaction(conn, ids["merca1"]).category_source == "ai"
+    assert len(get_splits(conn, ids["merca1"])) == 1
+
+
+def test_split_dialog_cancel_saves_nothing(page, conn, data, monkeypatch):
+    ids, *_ = data
+
+    def fake_exec(self):
+        self.add_part("10")
+        return QDialog.Rejected
+
+    monkeypatch.setattr(SplitDialog, "exec", fake_exec)
+    page.edit_split(page.model.row_of(ids["merca1"]))
+    assert get_splits(conn, ids["merca1"]) == []
+
+
+def test_split_dialog_loads_existing_parts_and_clears(qtbot, conn, data):
+    _ids, cats, _ = data
+    tx_id = split_merca1(conn, data)
+    dlg = make_dialog(qtbot, conn, tx_id)
+    assert dlg.part_count() == 2
+    assert dlg.amount_edit(0).text() == "30,00" and dlg.amount_edit(1).text() == "7,00"
+    assert dlg.category_combo(1).currentData() == cats["Ocio"]
+    assert dlg.notes_edit(1).text() == "cine"
+    assert dlg.remainder_cents() == 515
+    assert not dlg.remainder_category_changed()
+    dlg.clear_button.click()
+    assert dlg.part_count() == 0 and dlg.parts() == [] and not dlg.clear_button.isEnabled()
+    assert dlg.remainder_cents() == 4215 and dlg.ok_button.isEnabled()
+
+
+def test_split_dialog_offers_archived_category_only_if_used(qtbot, conn, data):
+    ids, cats, _ = data
+    conn.execute("UPDATE categories SET archived = 1 WHERE id = ?", (cats["Ocio"],))
+    dlg = make_dialog(qtbot, conn, ids["merca1"])
+    dlg.add_part()
+    assert dlg.category_combo(0).findText("Ocio") < 0
+    tx_id = split_merca1(conn, data)  # una parte usa «Ocio» archivada
+    dlg2 = make_dialog(qtbot, conn, tx_id)
+    assert dlg2.category_combo(1).currentText() == "Ocio"
+
+
+def test_split_row_shows_text_icon_and_tooltip(page, conn, data):
+    ids, cats, _ = data
+    tx_id = split_merca1(conn, data)
+    page.model.refresh_rows([tx_id])
+    index = idx(page, tx_id, COL_CATEGORY)
+    assert index.data() == "Dividido (3)"  # dos partes y el resto
+    assert not index.data(Qt.DecorationRole).isNull()
+    assert index.data(Qt.ToolTipRole).splitlines() == [
+        "Supermercado: 30,00\u00a0€", "Ocio: 7,00\u00a0€", "Resto (Sin categoría): 5,15\u00a0€"]
+    assert idx(page, tx_id, COL_AMOUNT).data() == "-42,15\u00a0€"
+    assert get_transaction(conn, tx_id).amount_cents == -4215
+    # sin resto, el recuento no lo cuenta
+    set_splits(conn, tx_id, [NewSplit(-3000, cats["Supermercado"]), NewSplit(-1215, None)])
+    page.model.refresh_rows([tx_id])
+    assert index.data() == "Dividido (2)"
+    assert index.data(Qt.ToolTipRole).splitlines() == [
+        "Supermercado: 30,00\u00a0€", "Sin categoría: 12,15\u00a0€"]
+    # el resto lleva la categoría del movimiento
+    page.model.set_category([tx_id], cats["Ocio"])
+    set_splits(conn, tx_id, [NewSplit(-3000, cats["Supermercado"])])
+    page.model.refresh_rows([tx_id])
+    assert index.data(Qt.ToolTipRole).splitlines()[-1] == "Resto (Ocio): 12,15\u00a0€"
+    # una fila sin dividir no cambia
+    assert idx(page, ids["luz"], COL_CATEGORY).data() == "Sin categoría"
+    assert "Concepto original" in idx(page, ids["luz"], COL_CATEGORY).data(Qt.ToolTipRole)
+
+
+def test_split_row_text_is_not_muted(page, conn, data):
+    tx_id = split_merca1(conn, data)
+    page.model.refresh_rows([tx_id])
+    assert idx(page, tx_id, COL_CATEGORY).data(Qt.ForegroundRole) is None
+
+
+def test_editing_category_of_split_row_opens_dialog(page, conn, data, monkeypatch):
+    ids, _cats, _ = data
+    tx_id = split_merca1(conn, data)
+    page.model.refresh_rows([tx_id])
+    opened = []
+
+    def fake_exec(self):
+        opened.append(self._tx.id)
+        self.clear_parts()
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(SplitDialog, "exec", fake_exec)
+    index = idx(page, tx_id, COL_CATEGORY)
+    delegate = page.table.itemDelegateForColumn(COL_CATEGORY)
+    assert delegate.createEditor(page.table.viewport(), None, index) is None  # sin combo
+    assert opened == [tx_id]
+    assert get_splits(conn, tx_id) == []  # la división se quitó al aceptar
+    assert index.data() == "Sin categoría"
+    # doble clic = `edit`: en una fila sin dividir sigue siendo el combo
+    opened.clear()
+    page.table.edit(idx(page, ids["luz"], COL_CATEGORY))
+    assert opened == []
+    page.table.closePersistentEditor(idx(page, ids["luz"], COL_CATEGORY))
+
+
+def test_double_click_edit_trigger_on_split_row(page, conn, data, monkeypatch):
+    tx_id = split_merca1(conn, data)
+    page.model.refresh_rows([tx_id])
+    opened = []
+    monkeypatch.setattr(SplitDialog, "exec", lambda self: opened.append(1) or QDialog.Rejected)
+    page.table.edit(idx(page, tx_id, COL_CATEGORY), QAbstractItemView.DoubleClicked, None)
+    assert opened == [1]
+
+
+def test_context_menu_split_entries(page, conn, data, monkeypatch):
+    ids, _cats, _ = data
+    row = page.model.row_of(ids["merca1"])
+    menu = page.build_context_menu([row])
+    assert action(menu, "Dividir…").isEnabled()
+    assert "Quitar división" not in [a.text() for a in menu.actions()]
+    assert "Editar división…" not in [a.text() for a in menu.actions()]
+    multi = page.build_context_menu([row, page.model.row_of(ids["luz"])])
+    assert not {"Dividir…", "Editar división…", "Quitar división"} & {
+        a.text() for a in multi.actions()}
+
+    opened = []
+    monkeypatch.setattr(SplitDialog, "exec", lambda self: opened.append(self._tx.id) or
+                        QDialog.Rejected)
+    action(menu, "Dividir…").trigger()
+    assert opened == [ids["merca1"]]
+
+    split_merca1(conn, data)
+    page.model.refresh_rows([ids["merca1"]])
+    menu = page.build_context_menu([row])
+    assert "Dividir…" not in [a.text() for a in menu.actions()]
+    action(menu, "Editar división…").trigger()
+    assert opened[-1] == ids["merca1"]
+    action(menu, "Quitar división").trigger()
+    assert get_splits(conn, ids["merca1"]) == []
+    assert idx(page, ids["merca1"], COL_CATEGORY).data() == "Sin categoría"
+
+
+def test_remove_split_refreshes_totals_bar(page, conn, data):
+    _ids, cats, _ = data
+    tx_id = split_merca1(conn, data)
+    page.show_filtered(category_id=cats["Supermercado"])
+    assert page.expense_label.text() == "Gastos: -30,00\u00a0€"
+    page.remove_split(page.model.row_of(tx_id))
+    assert page.model.rowCount() == 1  # la fila sigue hasta recargar
+    assert page.expense_label.text() == "Gastos: 0,00\u00a0€"
+
+
+def test_assign_category_on_split_changes_only_remainder_and_says_so(page, conn, data,
+                                                                      monkeypatch):
+    ids, cats, _ = data
+    tx_id = split_merca1(conn, data)
+    page.model.refresh_rows([tx_id])
+    rows = [page.model.row_of(tx_id)]
+
+    def fake_category(self):
+        self.combo.setCurrentIndex(self.combo.findText("Suministros"))
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(CategoryDialog, "exec", fake_category)
+    asked = []
+
+    def fake_confirm(parent, title, text):
+        asked.append(text)
+        return len(asked) > 1
+
+    monkeypatch.setattr(messages, "confirm", fake_confirm)
+    page.assign_category(rows)
+    assert "resto" in asked[0] and "1 movimiento" in asked[0]
+    assert get_transaction(conn, tx_id).category_id is None  # no confirmó
+    page.assign_category(rows)
+    tx = get_transaction(conn, tx_id)
+    assert (tx.category_id, tx.category_source) == (cats["Suministros"], "manual")
+    assert [s.category_id for s in tx.splits] == [cats["Supermercado"], cats["Ocio"]]
+    # sin movimientos divididos no se pregunta
+    asked.clear()
+    page.assign_category([page.model.row_of(ids["luz"])])
+    assert asked == []
+    assert get_transaction(conn, ids["luz"]).category_id == cats["Suministros"]
+
+
+def test_filter_by_part_category_shows_row_and_sums_only_that_part(page, conn, data):
+    _ids, cats, _ = data
+    tx_id = split_merca1(conn, data)
+    page.show_filtered(category_id=cats["Supermercado"])
+    assert [t.id for t in page.model.rows] == [tx_id]
+    assert page.model.index(0, COL_CATEGORY).data() == "Dividido (3)"
+    assert page.model.index(0, COL_AMOUNT).data() == "-42,15\u00a0€"  # la fila, entera
+    assert page.model.totals.count == 1
+    assert page.model.totals.expense_cents == -3000 and page.model.totals.income_cents == 0
+    assert page.expense_label.text() == "Gastos: -30,00\u00a0€"
+    assert page.balance_label.text() == "Balance: -30,00\u00a0€"
+    assert page.count_label.text() == "1 movimiento(s)"
+    page.show_filtered(category_id=cats["Ocio"])
+    assert page.model.totals.expense_cents == -700
+    page.show_filtered(uncategorized=True)  # el resto no tiene categoría
+    assert tx_id in [t.id for t in page.model.rows]
+    assert transaction_totals(conn, TransactionFilter(category_id=cats["Suministros"])).count == 0
+
+
+def test_split_edit_refreshes_row_and_totals_bar(page, conn, data, monkeypatch):
+    ids, cats, _ = data
+    tx_id = ids["merca1"]
+    page.show_filtered(category_id=cats["Supermercado"])
+    assert page.model.rowCount() == 0
+    page.show_filtered(date_from="2024-10-01", date_to="2024-10-31")
+    before = page.expense_label.text()
+
+    def fake_exec(self):
+        self.add_part("20", cats["Supermercado"])
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(SplitDialog, "exec", fake_exec)
+    page.edit_split(page.model.row_of(tx_id))
+    assert idx(page, tx_id, COL_CATEGORY).data() == "Dividido (2)"
+    assert page.expense_label.text() == before  # sin filtro de categoría: el movimiento entero
+    page.category_combo.setCurrentIndex(page.category_combo.findData(cats["Supermercado"]))
+    assert page.expense_label.text() == "Gastos: -20,00\u00a0€"

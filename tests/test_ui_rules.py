@@ -11,7 +11,7 @@ from afm.db.models import NewTransaction
 from afm.db.transactions import get_transaction, insert_transaction
 from afm.rules import engine
 from afm.ui import messages
-from afm.ui.dialogs.rule_editor import RuleEditorDialog, cents_to_text, parse_cents
+from afm.ui.dialogs.rule_editor import RuleEditorDialog, cents_to_text
 from afm.ui.pages.rules import RulesPage
 from afm.ui.rule_text import Names, summarize_rule
 
@@ -85,11 +85,6 @@ def make_rule(conn, name, pattern, concept, priority=100):
 # ------------------------------------------------------------- utilidades
 def test_money_text_roundtrip():
     assert cents_to_text(1250) == "12,50" and cents_to_text(-5) == "-0,05"
-    assert parse_cents("12,50") == 1250 and parse_cents("1.234,5") == 123450
-    assert parse_cents("12.5") == 1250 and parse_cents("7") == 700
-    for bad in ("abc", "1,234", ""):
-        with pytest.raises(ValueError):
-            parse_cents(bad)
 
 
 def test_summary_text(conn, data):

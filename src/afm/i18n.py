@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from PySide6.QtCore import (
     QCoreApplication,
@@ -69,3 +70,32 @@ def format_money(cents: int) -> str:
 def format_date(iso: str) -> str:
     """Fecha ISO YYYY-MM-DD -> formato corto local."""
     return QLocale().toString(date.fromisoformat(iso), QLocale.ShortFormat)
+
+
+def cents_to_text(cents: int) -> str:
+    """Céntimos -> «12,50» (para rellenar un campo editable) sin pasar por float."""
+    sign = "-" if cents < 0 else ""
+    euros, rest = divmod(abs(cents), 100)
+    return f"{sign}{euros},{rest:02d}"
+
+
+def parse_money(text: str) -> int:
+    """Texto de un importe -> céntimos enteros (sin pasar nunca por `float`).
+
+    Acepta «12,50», «1.234,5», «12.50», «7» y «12 €». Si hay coma, es el decimal y los puntos
+    son separadores de miles; si no, el punto es el decimal. Lanza `ValueError` si no es un
+    importe con 2 decimales como máximo.
+    """
+    raw = "".join(text.replace("€", "").split())  # también quita espacios duros
+    if "," in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        raise ValueError(text) from None
+    if not value.is_finite():
+        raise ValueError(text)
+    cents = value * 100
+    if cents != cents.to_integral_value():
+        raise ValueError(text)
+    return int(cents)

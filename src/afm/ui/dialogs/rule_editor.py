@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from afm.db import services
 from afm.db.models import Rule
-from afm.i18n import format_date, format_money
+from afm.i18n import cents_to_text, format_date, format_money, parse_money
 from afm.rules import engine
 from afm.ui.dbaccess import open_db
 from afm.ui.messages import set_message_style
@@ -37,28 +36,6 @@ from afm.ui.widgets.buttons import make_button
 
 CHANGE_DELAY_MS = 200
 NUMERIC_FIELDS = ("amount", "op_date_day")
-
-
-def cents_to_text(cents: int) -> str:
-    """Céntimos -> «12,50» sin pasar por float."""
-    sign = "-" if cents < 0 else ""
-    euros, rest = divmod(abs(cents), 100)
-    return f"{sign}{euros},{rest:02d}"
-
-
-def parse_cents(text: str) -> int:
-    """«12,50» o «12.5» -> 1250. Lanza `ValueError` si no es un importe con ≤2 decimales."""
-    raw = text.strip().replace("€", "").replace(" ", "")
-    if "," in raw:
-        raw = raw.replace(".", "").replace(",", ".")
-    try:
-        value = Decimal(raw)
-    except InvalidOperation:
-        raise ValueError(text) from None
-    cents = value * 100
-    if not value.is_finite() or cents != cents.to_integral_value():
-        raise ValueError(text)
-    return int(cents)
 
 
 class ConditionRow(QWidget):
@@ -174,7 +151,7 @@ class ConditionRow(QWidget):
             texts = [self.value_edit.text()] + ([self.value2_edit.text()] if op == "between"
                                                 else [])
             try:
-                nums = [parse_cents(t) if fld == "amount" else int(t.strip()) for t in texts]
+                nums = [parse_money(t) if fld == "amount" else int(t.strip()) for t in texts]
             except ValueError:
                 raise ValueError(
                     self.tr("«{}»: el valor no es un número válido").format(field_label(fld))
