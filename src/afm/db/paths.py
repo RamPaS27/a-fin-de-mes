@@ -10,6 +10,8 @@ APP_NAME = "AFinDeMes"
 PORTABLE_MARKER = "portable.txt"
 DB_FILENAME = "afm.sqlite"
 BACKUPS_DIRNAME = "backups"
+LOGS_DIRNAME = "logs"
+LOG_FILENAME = "afm.log"
 
 
 def _project_root() -> Path:
@@ -21,6 +23,13 @@ def _app_dir() -> Path:
     """Carpeta del ejecutable (congelado) o de la raíz del proyecto."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
+    return _project_root()
+
+
+def resource_dir() -> Path:
+    """Raíz de los recursos (`locales/`, `resources/`): la de PyInstaller o la del proyecto."""
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", None) or Path(sys.executable).resolve().parent)
     return _project_root()
 
 
@@ -46,3 +55,11 @@ def db_path() -> Path:
 
 def backups_dir() -> Path:
     return data_dir() / BACKUPS_DIRNAME
+
+
+def logs_dir() -> Path:
+    return data_dir() / LOGS_DIRNAME
+
+
+def log_path() -> Path:
+    return logs_dir() / LOG_FILENAME

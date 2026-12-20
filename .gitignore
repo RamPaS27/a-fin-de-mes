@@ -9,3 +9,4 @@ dist/
 *.qm
 *.db
 *.sqlite
+!resources/*.ico
