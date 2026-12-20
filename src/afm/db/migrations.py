@@ -269,7 +269,41 @@ WHERE EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id)
                          WHERE s.transaction_id = t.id);
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5, _V6]
+# V7: gastos fijos (entradas previstas, sobre todo anuales) y sus vínculos con movimientos reales.
+# `months` es una máscara de bits (bit 0 = enero); `start_month`/`end_month` son `YYYY-MM`.
+# En `fixed_item_links`, `transaction_id` NULL significa «omitido ese mes»; si se borra el
+# movimiento, el vínculo desaparece (en cascada) y la ocurrencia vuelve a estar pendiente.
+# IMPORTANTE: si un paso futuro rehace `transactions`, la migración ya desactiva las claves
+# foráneas (no se borran vínculos), pero debe respetar el nombre de la tabla.
+_V7 = """
+CREATE TABLE fixed_items (
+    id           INTEGER PRIMARY KEY,
+    concept      TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0),
+    category_id  INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    account_id   INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    months       INTEGER NOT NULL CHECK (months BETWEEN 1 AND 4095),
+    day          INTEGER CHECK (day BETWEEN 1 AND 31),
+    match_text   TEXT,
+    start_month  TEXT,
+    end_month    TEXT,
+    active       INTEGER NOT NULL DEFAULT 1,
+    notes        TEXT,
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+CREATE INDEX idx_fixed_items_category_id ON fixed_items(category_id);
+
+CREATE TABLE fixed_item_links (
+    id             INTEGER PRIMARY KEY,
+    item_id        INTEGER NOT NULL REFERENCES fixed_items(id) ON DELETE CASCADE,
+    period         TEXT NOT NULL,
+    transaction_id INTEGER REFERENCES transactions(id) ON DELETE CASCADE,
+    UNIQUE (item_id, period),
+    UNIQUE (transaction_id)
+);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5, _V6, _V7]
 LATEST_VERSION = len(MIGRATIONS)
 
 

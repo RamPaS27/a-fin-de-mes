@@ -299,7 +299,7 @@ def test_import_older_version_gets_migrated(tmp_path):
     target = tmp_path / "t" / "afm.sqlite"
     backup.import_database(old, target)  # migra con una conexión sin foreign_keys
     c2 = connect(target)
-    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 6
+    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 7
     assert [t.name for t in get_transaction(c2, 1).tags] == ["viaje"]
     assert c2.execute("PRAGMA foreign_key_check").fetchall() == []
     c2.close()
@@ -808,7 +808,7 @@ def test_migration_v5_to_v6_adds_splits_and_ledger(tmp_path):
     _v5_database(db)
     c = connect(db)
     try:
-        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 6
+        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 7
         assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert c.execute("PRAGMA foreign_key_check").fetchall() == []
         names = {r[0] for r in c.execute("SELECT name FROM sqlite_master")}

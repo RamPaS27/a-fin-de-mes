@@ -19,14 +19,15 @@ _NOW = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
 
 @dataclass(frozen=True, slots=True)
 class Usage:
-    """Cuántos movimientos y reglas usan una categoría o etiqueta."""
+    """Cuántos movimientos, reglas y gastos fijos usan una categoría o etiqueta."""
 
     transactions: int
     rules: int
+    fixed_items: int = 0  # solo las categorías (las etiquetas no se usan en gastos fijos)
 
     @property
     def in_use(self) -> bool:
-        return bool(self.transactions or self.rules)
+        return bool(self.transactions or self.rules or self.fixed_items)
 
 
 # ---------------------------------------------------------------- reglas
@@ -58,14 +59,19 @@ def _rewrite_tag_actions(actions: list[dict[str, Any]], old: int, new: int | Non
 # -------------------------------------------------------------- categorías
 def category_usage(conn: sqlite3.Connection) -> dict[int, Usage]:
     """Uso de cada categoría (por id): movimientos con esa categoría (en el propio movimiento o
-    en alguna de sus partes; cada movimiento cuenta una vez) y reglas que la asignan."""
+    en alguna de sus partes; cada movimiento cuenta una vez), reglas que la asignan y gastos
+    fijos (activos o no) que la tienen."""
     counts = {r[0]: r[1] for r in conn.execute(
         "SELECT category_id, COUNT(DISTINCT tx_id) FROM ("
         "SELECT category_id, id AS tx_id FROM transactions WHERE category_id IS NOT NULL "
         "UNION ALL SELECT category_id, transaction_id FROM transaction_splits "
         "WHERE category_id IS NOT NULL) GROUP BY category_id")}
+    fixed = {r[0]: r[1] for r in conn.execute(
+        "SELECT category_id, COUNT(*) FROM fixed_items WHERE category_id IS NOT NULL "
+        "GROUP BY category_id")}
     rules = services.list_rules(conn)
-    return {c.id: Usage(counts.get(c.id, 0), len(_rules_using_category(rules, c.id)))
+    return {c.id: Usage(counts.get(c.id, 0), len(_rules_using_category(rules, c.id)),
+                        fixed.get(c.id, 0))
             for c in services.list_categories(conn, include_archived=True)}
 
 
@@ -132,8 +138,8 @@ def _move_children_up(conn: sqlite3.Connection, category_id: int) -> None:
 
 
 def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
-    """Reasigna movimientos, partes de movimientos divididos y reglas de `source_id` a
-    `target_id` y borra la origen.
+    """Reasigna movimientos, partes de movimientos divididos, reglas y gastos fijos de
+    `source_id` a `target_id` y borra la origen.
 
     Las hijas de la origen pasan a principales. Se conserva el origen (manual/regla) de cada
     asignación. Devuelve cuántos movimientos se reasignaron (en sí mismos o en sus partes; cada
@@ -154,6 +160,8 @@ def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -
             (source_id, target_id)).rowcount
         conn.execute("UPDATE transaction_splits SET category_id = ? WHERE category_id = ?",
                      (target_id, source_id))
+        conn.execute("UPDATE fixed_items SET category_id = ? WHERE category_id = ?",
+                     (target_id, source_id))
         for rule in _rules_using_category(services.list_rules(conn), source_id):
             rule.actions = [{**a, "value": target_id}
                             if a.get("type") == "set_category" and a.get("value") == source_id else a
@@ -167,7 +175,7 @@ def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -
 
 def delete_category(conn: sqlite3.Connection, category_id: int, *,
                     reassign_to: int | None = None) -> int:
-    """Borra una categoría. Si tiene movimientos o reglas hay que dar `reassign_to`
+    """Borra una categoría. Si tiene movimientos, reglas o gastos fijos hay que dar `reassign_to`
     (ValueError si no). Devuelve cuántos movimientos se reasignaron."""
     usage = category_usage(conn).get(category_id)
     if usage is None:
