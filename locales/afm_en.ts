@@ -259,163 +259,163 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="107"/>
+        <location filename="../src/afm/rules/engine.py" line="109"/>
         <source>Rules</source>
         <comment>Modo de combinación no válido: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="109"/>
+        <location filename="../src/afm/rules/engine.py" line="111"/>
         <source>Rules</source>
         <comment>La prioridad debe ser un número entero</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="111"/>
+        <location filename="../src/afm/rules/engine.py" line="113"/>
         <source>Rules</source>
         <comment>La regla necesita al menos una condición</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="113"/>
+        <location filename="../src/afm/rules/engine.py" line="115"/>
         <source>Rules</source>
         <comment>Condición {}: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="115"/>
+        <location filename="../src/afm/rules/engine.py" line="117"/>
         <source>Rules</source>
         <comment>La regla necesita al menos una acción</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="117"/>
+        <location filename="../src/afm/rules/engine.py" line="119"/>
         <source>Rules</source>
         <comment>Acción {}: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="124"/>
+        <location filename="../src/afm/rules/engine.py" line="126"/>
         <source>Rules</source>
         <comment>campo desconocido «{}»</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="126"/>
+        <location filename="../src/afm/rules/engine.py" line="128"/>
         <source>Rules</source>
         <comment>el operador «{}» no se puede usar con el campo «{}»</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="131"/>
+        <location filename="../src/afm/rules/engine.py" line="133"/>
         <source>Rules</source>
         <comment>el texto a comparar no puede estar vacío</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="137"/>
+        <location filename="../src/afm/rules/engine.py" line="139"/>
         <source>Rules</source>
         <comment>expresión regular no válida: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="138"/>
+        <location filename="../src/afm/rules/engine.py" line="140"/>
         <source>Rules</source>
         <comment>expresión regular no válida: {} (posición {})</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="141"/>
+        <location filename="../src/afm/rules/engine.py" line="143"/>
         <source>Rules</source>
         <comment>expresión regular demasiado compleja</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="146"/>
+        <location filename="../src/afm/rules/engine.py" line="148"/>
         <source>Rules</source>
         <comment>«entre» necesita dos números enteros [mínimo, máximo]</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="148"/>
+        <location filename="../src/afm/rules/engine.py" line="150"/>
         <source>Rules</source>
         <comment>el mínimo no puede ser mayor que el máximo</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="151"/>
+        <location filename="../src/afm/rules/engine.py" line="153"/>
         <source>Rules</source>
         <comment>el valor debe ser un número entero (importes en céntimos)</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="153"/>
+        <location filename="../src/afm/rules/engine.py" line="155"/>
         <source>Rules</source>
         <comment>el día debe estar entre 1 y 31</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="160"/>
+        <location filename="../src/afm/rules/engine.py" line="162"/>
         <source>Rules</source>
         <comment>acción desconocida «{}»</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="162"/>
+        <location filename="../src/afm/rules/engine.py" line="164"/>
         <source>Rules</source>
         <comment>el concepto no puede estar vacío</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="164"/>
+        <location filename="../src/afm/rules/engine.py" line="166"/>
         <source>Rules</source>
         <comment>las notas deben ser texto</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="166"/>
+        <location filename="../src/afm/rules/engine.py" line="168"/>
         <source>Rules</source>
         <comment>hay que indicar una categoría</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="169"/>
+        <location filename="../src/afm/rules/engine.py" line="171"/>
         <source>Rules</source>
         <comment>hay que indicar al menos una etiqueta</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="177"/>
+        <location filename="../src/afm/rules/engine.py" line="179"/>
         <source>Rules</source>
         <comment>La categoría {} no existe</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="179"/>
+        <location filename="../src/afm/rules/engine.py" line="181"/>
         <source>Rules</source>
         <comment>La etiqueta {} no existe</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="496"/>
+        <location filename="../src/afm/rules/engine.py" line="502"/>
         <source>Rules</source>
         <comment>La regla no está guardada</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="544"/>
+        <location filename="../src/afm/rules/engine.py" line="550"/>
         <source>Rules</source>
         <comment>Campo no reversible: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="605"/>
+        <location filename="../src/afm/rules/engine.py" line="611"/>
         <source>Rules</source>
         <comment>La regla no existe</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="727"/>
+        <location filename="../src/afm/rules/engine.py" line="733"/>
         <source>Rules</source>
         <comment>Concepto contiene «{}»</comment>
         <translation type="unfinished"></translation>
@@ -624,6 +624,69 @@ Detalles en el registro:
         <comment>Columnas que no se usan.</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/afm/ai/categorize.py" line="78"/>
+        <source>AI</source>
+        <comment>No se entendió la respuesta de la IA.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/categorize.py" line="144"/>
+        <source>AI</source>
+        <comment>La IA ha devuelto una respuesta vacía.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="54"/>
+        <source>AI</source>
+        <comment>El token no es válido.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="80"/>
+        <location filename="../src/afm/ai/providers.py" line="84"/>
+        <source>AI</source>
+        <comment>Error de SSL al conectar con la IA: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="85"/>
+        <location filename="../src/afm/ai/providers.py" line="89"/>
+        <source>AI</source>
+        <comment>No se pudo conectar con la IA: {}</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="87"/>
+        <source>AI</source>
+        <comment>La IA no ha respondido a tiempo.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="93"/>
+        <location filename="../src/afm/ai/providers.py" line="95"/>
+        <source>AI</source>
+        <comment>La respuesta de la IA no tiene el formato esperado.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="101"/>
+        <source>AI</source>
+        <comment>El token no es válido o no tiene permiso (necesita «models:read»).</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="103"/>
+        <source>AI</source>
+        <comment>Se ha alcanzado el límite de uso de la IA. Inténtalo más tarde.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ai/providers.py" line="105"/>
+        <source>AI</source>
+        <comment>La IA ha devuelto un error HTTP {}.</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AccountDialog</name>
@@ -688,169 +751,259 @@ Detalles en el registro:
 <context>
     <name>AjustesPage</name>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="64"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="70"/>
         <source>Ajustes</source>
         <translation type="unfinished">Settings</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="75"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="81"/>
         <source>Abrir carpeta</source>
         <translation>Open folder</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="76"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="82"/>
         <source>Exportar base de datos…</source>
         <translation>Export database…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="77"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="83"/>
         <source>Importar base de datos…</source>
         <translation>Import database…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="78"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="84"/>
         <source>Exportar movimientos…</source>
         <translation>Export transactions…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="82"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="88"/>
         <source>Datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="95"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="101"/>
         <source>Restaurar</source>
         <translation>Restore</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="96"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="102"/>
         <source>Abrir carpeta de copias</source>
         <translation>Open backups folder</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="99"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="105"/>
         <source>Copias de seguridad</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="106"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="112"/>
         <source>Copias a conservar:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="112"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="294"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="118"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="362"/>
         <source>Idioma</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="118"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="124"/>
         <source>Apariencia</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="121"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="127"/>
         <source>Tema:</source>
         <translation>Theme:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="156"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="133"/>
+        <source>Sugerir la categoría de los movimientos nuevos con IA</source>
+        <translation>Suggest the category of new transactions with AI</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="138"/>
+        <source>Guardar token</source>
+        <translation>Save token</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="139"/>
+        <source>Borrar token</source>
+        <translation>Delete token</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="140"/>
+        <source>Probar conexión</source>
+        <translation>Test connection</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="146"/>
+        <source>Solo se envía el concepto del movimiento, si es ingreso o gasto, y los nombres de tus categorías. Nunca importes, fechas ni cuentas. El token se guarda en tu carpeta de datos, fuera de la base de datos.</source>
+        <translation>Only the transaction description, whether it is income or expense, and the names of your categories are sent. Never amounts, dates or accounts. The token is stored in your data folder, outside the database.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="151"/>
+        <source>Crea un token de acceso personal (PAT) de grano fino en GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens, con el permiso «Models: read».</source>
+        <translation>Create a fine-grained personal access token (PAT) on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens, with the “Models: read” permission.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="157"/>
+        <source>Inteligencia artificial</source>
+        <translation>Artificial intelligence</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="164"/>
+        <source>Proveedor:</source>
+        <translation>Provider:</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="165"/>
+        <source>Modelo:</source>
+        <translation>Model:</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="171"/>
+        <source>Token:</source>
+        <translation>Token:</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="223"/>
         <source>Base de datos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="158"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="225"/>
         <source>Modo portable: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="159"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="226"/>
         <source>activado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="159"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="226"/>
         <source>desactivado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="170"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="238"/>
         <source>{} — {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="218"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="286"/>
         <source>Exportar base de datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="219"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="287"/>
         <source>Base de datos SQLite (*.sqlite)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="227"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="280"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="295"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="348"/>
         <source>No se ha podido exportar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="229"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="297"/>
         <source>Base de datos exportada a {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="233"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="301"/>
         <source>Importar base de datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="234"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="302"/>
         <source>Base de datos SQLite (*.sqlite *.db);;Todos (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="240"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="261"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="308"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="329"/>
         <source>No se puede importar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="252"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="320"/>
         <source>Reemplazar los datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="253"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="321"/>
         <source>Esto reemplazará todos los datos actuales por los del archivo. Antes se hará una copia de seguridad de los datos actuales.
 
 ¿Continuar?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="264"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="332"/>
         <source>Datos reemplazados desde {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="270"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="338"/>
         <source>Exportar movimientos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="271"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="339"/>
         <source>Libro de Excel (*.xlsx);;CSV (*.csv)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="282"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="350"/>
         <source>Movimientos exportados a {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="295"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="363"/>
         <source>Reinicia la aplicación para aplicar el nuevo idioma.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="392"/>
+        <source>GitHub Copilot (GitHub Models)</source>
+        <translation>GitHub Copilot (GitHub Models)</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="404"/>
+        <source>Token guardado</source>
+        <translation>Token saved</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="428"/>
+        <source>Escribe el token antes de guardarlo.</source>
+        <translation>Enter the token before saving it.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="437"/>
+        <source>Token guardado.</source>
+        <translation>Token saved.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="447"/>
+        <source>Token borrado.</source>
+        <translation>Token deleted.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="453"/>
+        <source>Falta el token.</source>
+        <translation>The token is missing.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="456"/>
+        <source>Probando la conexión…</source>
+        <translation>Testing the connection…</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="462"/>
+        <source>Conexión correcta</source>
+        <translation>Connection successful</translation>
     </message>
 </context>
 <context>

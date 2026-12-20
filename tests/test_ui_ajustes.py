@@ -115,3 +115,73 @@ def test_language_combo(qtbot, db_path):
     page = AjustesPage(db_path)
     qtbot.addWidget(page)
     assert page.language_combo.itemText(0) == "Español"
+
+
+# ---------------------------------------------------------------- IA
+def _ai_setting(db_path, key):
+    conn = connect(db_path)
+    try:
+        return services.get_setting(conn, key)
+    finally:
+        conn.close()
+
+
+def test_ai_enable_persists(qtbot, db_path):
+    page = AjustesPage(db_path)
+    qtbot.addWidget(page)
+    assert not page.ai_enabled_check.isChecked()
+    assert not page.ai_controls.isEnabled()
+    page.ai_enabled_check.setChecked(True)
+    assert _ai_setting(db_path, "ai_enabled") == "1"
+    assert page.ai_controls.isEnabled()
+    page.ai_enabled_check.setChecked(False)
+    assert _ai_setting(db_path, "ai_enabled") == "0"
+    assert AjustesPage(db_path).ai_enabled_check.isChecked() is False
+
+
+def test_ai_model_persists(qtbot, db_path):
+    page = AjustesPage(db_path)
+    qtbot.addWidget(page)
+    page.ai_model_edit.setText("otro-modelo")
+    page.ai_model_edit.editingFinished.emit()
+    assert _ai_setting(db_path, "ai_model") == "otro-modelo"
+
+
+def test_ai_token_save_and_delete(qtbot, db_path):
+    from afm.ai import config
+
+    page = AjustesPage(db_path)
+    qtbot.addWidget(page)
+    page.ai_enabled_check.setChecked(True)
+    page.ai_token_edit.setText("  secreto  ")
+    page.ai_save_token_button.click()
+    assert config.token_path().read_text() == "secreto"
+    assert page.ai_token_edit.text() == ""
+    assert page.ai_token_edit.placeholderText() == "Token guardado"
+    page.ai_delete_token_button.click()
+    assert not config.token_path().exists()
+    assert page.ai_token_edit.placeholderText() == ""
+
+
+def test_ai_test_connection(qtbot, db_path, monkeypatch):
+    from afm.ai import categorize, config
+    from afm.ai.providers import AIError
+
+    config.save_token("tok")
+    page = AjustesPage(db_path)
+    qtbot.addWidget(page)
+    page.ai_enabled_check.setChecked(True)
+
+    monkeypatch.setattr(categorize, "test_connection", lambda provider: None)
+    page.ai_test_button.click()
+    assert not page.ai_test_button.isEnabled()
+    qtbot.waitUntil(lambda: page.ai_test_button.isEnabled())
+    assert page.ai_status.text() == "Conexión correcta"
+
+    def boom(provider):
+        raise AIError("Token rechazado")
+
+    monkeypatch.setattr(categorize, "test_connection", boom)
+    page.ai_test_button.click()
+    qtbot.waitUntil(lambda: page.ai_test_button.isEnabled())
+    assert page.ai_status.text() == "Token rechazado"

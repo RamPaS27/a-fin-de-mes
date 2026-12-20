@@ -8,10 +8,12 @@ from PySide6.QtCore import QLocale, QSignalBlocker, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QSpinBox,
@@ -19,6 +21,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from afm.ai import categorize
+from afm.ai import config as ai_config
+from afm.ai.providers import PROVIDERS, AIError
 from afm.analytics.export import export_transactions
 from afm.db import backup, paths, services
 from afm.db.backup import BackupError
@@ -34,6 +39,8 @@ from afm.ui.theme import (
     theme_display_name,
 )
 from afm.ui.widgets.buttons import make_button, page_header
+from afm.ui.widgets.help import help_button
+from afm.ui.workers import TaskRunner
 
 
 def available_languages() -> list[tuple[str, str]]:
@@ -122,12 +129,67 @@ class AjustesPage(QWidget):
         row.addWidget(self.theme_combo, 1)
         v.addLayout(row)
 
+        # ---- inteligencia artificial
+        self.ai_enabled_check = QCheckBox(
+            self.tr("Sugerir la categoría de los movimientos nuevos con IA"))
+        self.ai_provider_combo = QComboBox()
+        self.ai_model_edit = QLineEdit()
+        self.ai_token_edit = QLineEdit()
+        self.ai_token_edit.setEchoMode(QLineEdit.Password)
+        self.ai_save_token_button = make_button(self.tr("Guardar token"), "save")
+        self.ai_delete_token_button = make_button(self.tr("Borrar token"), "trash-2", role="danger")
+        self.ai_test_button = make_button(self.tr("Probar conexión"), "wand-sparkles")
+        self.ai_status = QLabel()
+        self.ai_status.setWordWrap(True)
+        self._ai_runner = TaskRunner(self)
+
+        privacy = QLabel(self.tr(
+            "Solo se envía el concepto del movimiento, si es ingreso o gasto, y los nombres de "
+            "tus categorías. Nunca importes, fechas ni cuentas. El token se guarda en tu carpeta "
+            "de datos, fuera de la base de datos."))
+        privacy.setWordWrap(True)
+        token_help = self.tr(
+            "Crea un token de acceso personal (PAT) de grano fino en GitHub: Settings → "
+            "Developer settings → Personal access tokens → Fine-grained tokens, con el permiso "
+            "«Models: read».")
+        self.ai_help_label = QLabel(token_help)
+        self.ai_help_label.setWordWrap(True)
+
+        ai_box = QGroupBox(self.tr("Inteligencia artificial"))
+        v = QVBoxLayout(ai_box)
+        v.addWidget(self.ai_enabled_check)
+        v.addWidget(privacy)
+        self.ai_controls = QWidget()
+        cv = QVBoxLayout(self.ai_controls)
+        cv.setContentsMargins(0, 0, 0, 0)
+        for text, widget in ((self.tr("Proveedor:"), self.ai_provider_combo),
+                             (self.tr("Modelo:"), self.ai_model_edit)):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(text))
+            row.addWidget(widget, 1)
+            cv.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self.tr("Token:")))
+        row.addWidget(self.ai_token_edit, 1)
+        row.addWidget(help_button(token_help))
+        cv.addLayout(row)
+        cv.addWidget(self.ai_help_label)
+        row = QHBoxLayout()
+        row.addWidget(self.ai_save_token_button)
+        row.addWidget(self.ai_delete_token_button)
+        row.addWidget(self.ai_test_button)
+        row.addStretch(1)
+        cv.addLayout(row)
+        cv.addWidget(self.ai_status)
+        v.addWidget(self.ai_controls)
+
         layout = QVBoxLayout(self)
         layout.addWidget(heading)
         layout.addWidget(data_box)
         layout.addWidget(backups_box)
         layout.addWidget(appearance_box)
         layout.addWidget(lang_box)
+        layout.addWidget(ai_box)
         layout.addWidget(self.status_label)
         layout.addStretch(1)
 
@@ -141,6 +203,12 @@ class AjustesPage(QWidget):
         self.keep_spin.editingFinished.connect(self._save_keep)
         self.language_combo.currentIndexChanged.connect(self._language_changed)
         self.theme_combo.currentIndexChanged.connect(self._theme_changed)
+        self.ai_enabled_check.toggled.connect(self._ai_enabled_changed)
+        self.ai_provider_combo.currentIndexChanged.connect(self._ai_provider_changed)
+        self.ai_model_edit.editingFinished.connect(self._ai_model_changed)
+        self.ai_save_token_button.clicked.connect(self.ai_save_token)
+        self.ai_delete_token_button.clicked.connect(self.ai_delete_token)
+        self.ai_test_button.clicked.connect(self.ai_test_connection)
         self.refresh()
 
     # ------------------------------------------------------------ rutas
@@ -162,6 +230,7 @@ class AjustesPage(QWidget):
         self._fill_backups()
         self._fill_languages()
         self._fill_themes()
+        self._fill_ai()
 
     def _fill_backups(self) -> None:
         self.backups_list.clear()
@@ -306,3 +375,93 @@ class AjustesPage(QWidget):
         """Refleja en el combo un tema cambiado desde fuera (p. ej. el botón sol/luna)."""
         with QSignalBlocker(self.theme_combo):
             self.theme_combo.setCurrentIndex(max(self.theme_combo.findData(key), 0))
+
+    # ------------------------------------------------------------ inteligencia artificial
+    def _fill_ai(self) -> None:
+        try:
+            with open_db(self._db_path) as conn:
+                enabled = ai_config.is_enabled(conn)
+                provider = ai_config.get_provider_name(conn)
+                model = services.get_setting(conn, ai_config.KEY_MODEL) or ""
+        except sqlite3.Error:
+            enabled, provider, model = False, ai_config.DEFAULT_PROVIDER, ""
+        widgets = (self.ai_enabled_check, self.ai_provider_combo, self.ai_model_edit)
+        blockers = [QSignalBlocker(w) for w in widgets]
+        self.ai_enabled_check.setChecked(enabled)
+        self.ai_provider_combo.clear()
+        for key in PROVIDERS:
+            self.ai_provider_combo.addItem(self.tr("GitHub Copilot (GitHub Models)"), key)
+        self.ai_provider_combo.setCurrentIndex(max(self.ai_provider_combo.findData(provider), 0))
+        self.ai_model_edit.setText(model)
+        for b in blockers:
+            b.unblock()
+        cls = PROVIDERS.get(provider) or PROVIDERS[ai_config.DEFAULT_PROVIDER]
+        self.ai_model_edit.setPlaceholderText(cls.default_model)
+        self._update_ai_state()
+
+    def _update_ai_state(self) -> None:
+        self.ai_controls.setEnabled(self.ai_enabled_check.isChecked())
+        self.ai_token_edit.setPlaceholderText(
+            self.tr("Token guardado") if ai_config.load_token() else "")
+        self.ai_delete_token_button.setEnabled(ai_config.load_token() is not None)
+
+    def _set_ai_status(self, text: str, kind: str = "") -> None:
+        self.ai_status.setText(text)
+        messages.set_message_style(self.ai_status, kind)
+
+    def _ai_enabled_changed(self, checked: bool) -> None:
+        with open_db(self._db_path) as conn:
+            ai_config.set_enabled(conn, checked)
+        self._update_ai_state()
+
+    def _ai_provider_changed(self) -> None:
+        with open_db(self._db_path) as conn:
+            ai_config.set_provider_name(conn, self.ai_provider_combo.currentData())
+        self._fill_ai()
+
+    def _ai_model_changed(self) -> None:
+        with open_db(self._db_path) as conn:
+            ai_config.set_model(conn, self.ai_model_edit.text())
+
+    def ai_save_token(self) -> None:
+        token = self.ai_token_edit.text().strip()
+        if not token:
+            self._set_ai_status(self.tr("Escribe el token antes de guardarlo."), "warning")
+            return
+        try:
+            ai_config.save_token(token)
+        except OSError as e:
+            self._set_ai_status(str(e), "error")
+            return
+        self.ai_token_edit.clear()
+        self._update_ai_state()
+        self._set_ai_status(self.tr("Token guardado."), "success")
+
+    def ai_delete_token(self) -> None:
+        try:
+            ai_config.save_token(None)
+        except OSError as e:
+            self._set_ai_status(str(e), "error")
+            return
+        self.ai_token_edit.clear()
+        self._update_ai_state()
+        self._set_ai_status(self.tr("Token borrado."), "success")
+
+    def ai_test_connection(self) -> None:
+        with open_db(self._db_path) as conn:
+            provider = ai_config.make_provider(conn)
+        if provider is None:
+            self._set_ai_status(self.tr("Falta el token."), "error")
+            return
+        self.ai_test_button.setEnabled(False)
+        self._set_ai_status(self.tr("Probando la conexión…"))
+        self._ai_runner.run(lambda: categorize.test_connection(provider),
+                            self._ai_test_done, self._ai_test_failed, background=True)
+
+    def _ai_test_done(self, _result: object) -> None:
+        self.ai_test_button.setEnabled(True)
+        self._set_ai_status(self.tr("Conexión correcta"), "success")
+
+    def _ai_test_failed(self, exc: Exception) -> None:
+        self.ai_test_button.setEnabled(True)
+        self._set_ai_status(str(exc) if isinstance(exc, AIError) else repr(exc), "error")
