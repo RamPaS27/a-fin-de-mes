@@ -5,10 +5,12 @@ import re
 from datetime import date
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QSpinBox, QWidget
 
+from afm.i18n import tr
 from afm.importing.mapping import LOW_CONFIDENCE, role_label
 from afm.ui.theme import confidence_background
+from afm.ui.widgets.help import help_button, with_help
 
 # Formatos de fecha habituales (strptime).
 DATE_FORMATS = ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%Y-%m-%d", "%m/%d/%Y")
@@ -18,6 +20,22 @@ def role_text(role: str) -> str:
     """Nombre del rol para mostrarlo (con la inicial en mayúscula)."""
     label = role_label(role)
     return label[:1].upper() + label[1:]
+
+
+def role_help(role: str) -> str:
+    """Ayuda de cada rol de columna."""
+    texts = {
+        "op_date": tr("Mapping", "Fecha en que se hizo el movimiento. Obligatoria. Ejemplo: 31/12/2024."),
+        "value_date": tr("Mapping", "Fecha en que el banco aplica el movimiento al saldo. Opcional."),
+        "concept": tr("Mapping", "Texto que describe el movimiento (comercio, transferencia…). Obligatorio. Puedes elegir varias columnas: se unen con un espacio."),
+        "amount": tr("Mapping", "Importe con signo: negativo en los gastos y positivo en los ingresos. Obligatorio en el modo «Una columna de importe». Ejemplo: -12,50."),
+        "debit": tr("Mapping", "Solo en el modo «Columnas de cargo y de abono»: lo que sale de la cuenta. El signo da igual: se toma siempre como gasto."),
+        "credit": tr("Mapping", "Solo en el modo «Columnas de cargo y de abono»: lo que entra en la cuenta."),
+        "balance": tr("Mapping", "Saldo de la cuenta después del movimiento. Opcional; sirve para comprobar los importes."),
+        "currency": tr("Mapping", "Divisa del movimiento (EUR, USD…). Opcional e informativa."),
+        "ignore": tr("Mapping", "Columnas que no se usan."),
+    }
+    return texts.get(role, "")
 
 
 def column_letter(j: int) -> str:
@@ -97,11 +115,28 @@ class MappingOptions(QWidget):
 
         self.invert_sign = QCheckBox(self.tr("Invertir el signo del importe"))
 
-        form.addRow(self.tr("Fila de cabecera"), self.header_row)
-        form.addRow(self.tr("Formato de fecha"), self.date_format)
-        form.addRow(self.tr("Separador decimal"), self.decimal_sep)
-        form.addRow(self.tr("Modo del importe"), self.amount_mode)
-        form.addRow("", self.invert_sign)
+        h_header = self.tr("Número de la fila del archivo (contando desde 1) que tiene los títulos de las columnas. Elige «Sin cabecera» si los datos empiezan directamente. Si la cabecera cambia de fila, se busca por sus títulos.")
+        h_date = self.tr("Cómo escribe el banco las fechas cuando son texto. Las celdas que Excel guarda como fecha se leen bien con cualquier formato.")
+        h_dec = self.tr("Carácter que separa los céntimos: coma en 1.234,56 y punto en 1,234.56.")
+        h_mode = self.tr("Una columna: un único importe con signo. Cargo y abono: dos columnas, una para lo que sale y otra para lo que entra.")
+        h_inv = self.tr("Márcalo si el banco muestra los gastos en positivo y los ingresos en negativo.")
+        self.header_row.setToolTip(h_header)
+        self.date_format.setToolTip(h_date)
+        self.decimal_sep.setToolTip(h_dec)
+        self.amount_mode.setToolTip(h_mode)
+        self.invert_sign.setToolTip(h_inv)
+
+        form.addRow(with_help(self.tr("Fila de cabecera"), h_header), self.header_row)
+        form.addRow(with_help(self.tr("Formato de fecha"), h_date), self.date_format)
+        form.addRow(with_help(self.tr("Separador decimal"), h_dec), self.decimal_sep)
+        form.addRow(with_help(self.tr("Modo del importe"), h_mode), self.amount_mode)
+        inv_row = QWidget()
+        inv_lay = QHBoxLayout(inv_row)
+        inv_lay.setContentsMargins(0, 0, 0, 0)
+        inv_lay.addWidget(self.invert_sign)
+        inv_lay.addWidget(help_button(h_inv))
+        inv_lay.addStretch(1)
+        form.addRow("", inv_row)
 
         self.header_row.valueChanged.connect(self.changed)
         self.date_format.currentIndexChanged.connect(self.changed)

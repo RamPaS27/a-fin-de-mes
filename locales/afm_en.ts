@@ -473,37 +473,37 @@
         <source>Análisis</source>
         <comment>Necesario</comment>
         <extracomment>Naturalezas en que se reparte el gasto, en orden de presentación.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/common.py" line="37"/>
         <source>Análisis</source>
         <comment>Prescindible</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/common.py" line="38"/>
         <source>Análisis</source>
         <comment>Sin clasificar</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/common.py" line="39"/>
         <source>Análisis</source>
         <comment>Ingreso</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/common.py" line="40"/>
         <source>Análisis</source>
         <comment>Transferencia</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/common.py" line="46"/>
         <source>Análisis</source>
         <comment>Sin categoría</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/__main__.py" line="75"/>
@@ -568,6 +568,60 @@ Detalles en el registro:
         <location filename="../src/afm/ui/theme.py" line="112"/>
         <source>Temas</source>
         <comment>Alto contraste</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="28"/>
+        <source>Mapping</source>
+        <comment>Fecha en que se hizo el movimiento. Obligatoria. Ejemplo: 31/12/2024.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="29"/>
+        <source>Mapping</source>
+        <comment>Fecha en que el banco aplica el movimiento al saldo. Opcional.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="30"/>
+        <source>Mapping</source>
+        <comment>Texto que describe el movimiento (comercio, transferencia…). Obligatorio. Puedes elegir varias columnas: se unen con un espacio.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="31"/>
+        <source>Mapping</source>
+        <comment>Importe con signo: negativo en los gastos y positivo en los ingresos. Obligatorio en el modo «Una columna de importe». Ejemplo: -12,50.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="32"/>
+        <source>Mapping</source>
+        <comment>Solo en el modo «Columnas de cargo y de abono»: lo que sale de la cuenta. El signo da igual: se toma siempre como gasto.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="33"/>
+        <source>Mapping</source>
+        <comment>Solo en el modo «Columnas de cargo y de abono»: lo que entra en la cuenta.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="34"/>
+        <source>Mapping</source>
+        <comment>Saldo de la cuenta después del movimiento. Opcional; sirve para comprobar los importes.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="35"/>
+        <source>Mapping</source>
+        <comment>Divisa del movimiento (EUR, USD…). Opcional e informativa.</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="36"/>
+        <source>Mapping</source>
+        <comment>Columnas que no se usan.</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -636,7 +690,7 @@ Detalles en el registro:
     <message>
         <location filename="../src/afm/ui/pages/ajustes.py" line="64"/>
         <source>Ajustes</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Settings</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/ajustes.py" line="75"/>
@@ -804,7 +858,7 @@ Detalles en el registro:
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="297"/>
         <source>Análisis</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Analysis</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="313"/>
@@ -1014,7 +1068,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="538"/>
         <source>Movimientos</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Transactions</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="540"/>
@@ -1168,7 +1222,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/banks.py" line="69"/>
         <source>Bancos</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Banks</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/banks.py" line="74"/>
@@ -1227,7 +1281,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="65"/>
         <source>Categorías y etiquetas</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Categories and tags</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="75"/>
@@ -1249,7 +1303,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="76"/>
         <source>Movimientos</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Transactions</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="77"/>
@@ -1715,7 +1769,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="149"/>
         <source>Importar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Import</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="200"/>
@@ -1728,7 +1782,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="31"/>
         <source>Importar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Import</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="37"/>
@@ -1844,52 +1898,77 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>MappingOptions</name>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="83"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="101"/>
         <source>Sin cabecera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="91"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="109"/>
         <source>Coma (1.234,56)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="92"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="110"/>
         <source>Punto (1,234.56)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="95"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="113"/>
         <source>Una columna de importe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="96"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="114"/>
         <source>Columnas de cargo y de abono</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="98"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="116"/>
         <source>Invertir el signo del importe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="100"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="118"/>
+        <source>Número de la fila del archivo (contando desde 1) que tiene los títulos de las columnas. Elige «Sin cabecera» si los datos empiezan directamente. Si la cabecera cambia de fila, se busca por sus títulos.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="119"/>
+        <source>Cómo escribe el banco las fechas cuando son texto. Las celdas que Excel guarda como fecha se leen bien con cualquier formato.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="120"/>
+        <source>Carácter que separa los céntimos: coma en 1.234,56 y punto en 1,234.56.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="121"/>
+        <source>Una columna: un único importe con signo. Cargo y abono: dos columnas, una para lo que sale y otra para lo que entra.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="122"/>
+        <source>Márcalo si el banco muestra los gastos en positivo y los ingresos en negativo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="129"/>
         <source>Fila de cabecera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="101"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="130"/>
         <source>Formato de fecha</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="102"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="131"/>
         <source>Separador decimal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/mapping_widgets.py" line="103"/>
+        <location filename="../src/afm/ui/mapping_widgets.py" line="132"/>
         <source>Modo del importe</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2454,7 +2533,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/rules.py" line="35"/>
         <source>Reglas</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Rules</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/rules.py" line="49"/>
@@ -2873,7 +2952,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="488"/>
         <source>Movimientos</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Transactions</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="502"/>

@@ -51,6 +51,7 @@ REQUIRED = [
     "tag",
     "list-plus",
     "circle-alert",
+    "circle-help",
 ]
 
 
