@@ -60,3 +60,14 @@ def test_all_labeled_buttons_have_icons(qtbot):
         for button in page.findChildren(QPushButton):
             if button.text():
                 assert not button.icon().isNull(), (page.title, button.text())
+
+
+def test_review_button_opens_pending_transactions(qtbot, monkeypatch):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    calls = []
+    monkeypatch.setattr(window.transactions_page, "show_filtered",
+                        lambda **kw: calls.append(kw))
+    window.stack.widget(1).review_requested.emit()
+    assert calls and calls[0]["pending_review"] is True
+    assert window.sidebar.currentRow() == 0

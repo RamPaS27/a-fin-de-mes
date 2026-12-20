@@ -149,6 +149,8 @@ class MainWindow(QMainWindow):
             lambda cid: self.show_transactions(category_id=cid))
         categories_page.view_tag_requested.connect(
             lambda tid: self.show_transactions(tag_id=tid))
+        self.stack.widget(1).review_requested.connect(
+            lambda: self.show_transactions(pending_review=True))
         self.stack.widget(4).view_transactions_requested.connect(
             lambda request: self.show_transactions(**request.as_kwargs()))
 

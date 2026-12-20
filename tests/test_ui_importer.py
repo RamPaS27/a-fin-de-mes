@@ -135,3 +135,63 @@ def test_main_window_uses_real_pages(qtbot, db_path, conn, account, tmp_path):
     win.sidebar.setCurrentRow(1)
     import_file(qtbot, win.stack.currentWidget(), make_xlsx(tmp_path / "a.xlsx"))
     assert count(conn) == 4
+
+
+# ------------------------------------------------------------------ IA tras importar
+class _FakeProvider:
+    pass
+
+
+def _import_with_ai(qtbot, page, tmp_path, account, monkeypatch, *, provider, suggest):
+    from afm.ui.pages import importer as mod
+    monkeypatch.setattr(mod, "make_provider", lambda conn: provider)
+    monkeypatch.setattr(mod, "suggest_categories", suggest)
+    path = make_xlsx(tmp_path / "ext.xlsx")
+    wiz = page.open_wizard()
+    to_mapping(qtbot, wiz, path)
+    to_confirm(qtbot, wiz)
+    click(qtbot, wiz, QWizard.FinishButton)
+    qtbot.waitUntil(lambda: "completada" in page.status.text(), timeout=5000)
+
+
+def test_ai_runs_after_import(qtbot, page, tmp_path, account, monkeypatch):
+    from afm.ai.categorize import SuggestResult
+    calls = []
+    provider = _FakeProvider()
+
+    def fake(conn, *, import_id, provider):
+        calls.append((import_id, provider))
+        return SuggestResult(3, 2, 1)
+
+    _import_with_ai(qtbot, page, tmp_path, account, monkeypatch, provider=provider, suggest=fake)
+    qtbot.waitUntil(lambda: page.review_button.isVisible(), timeout=5000)
+    assert calls and calls[0][1] is provider
+    assert calls[0][0] == page.history.item(0, 0).data(Qt.UserRole)
+    assert "2 movimiento" in page.status.text()
+    with qtbot.waitSignal(page.review_requested):
+        page.review_button.click()
+
+
+def test_ai_not_called_when_disabled(qtbot, page, tmp_path, account, monkeypatch):
+    calls = []
+    _import_with_ai(qtbot, page, tmp_path, account, monkeypatch, provider=None,
+                    suggest=lambda *a, **k: calls.append(1))
+    assert not calls
+    assert not page.review_button.isVisible()
+
+
+def test_ai_error_is_shown(qtbot, page, tmp_path, account, monkeypatch):
+    from afm.ai.categorize import SuggestResult
+    _import_with_ai(qtbot, page, tmp_path, account, monkeypatch, provider=_FakeProvider(),
+                    suggest=lambda conn, **k: SuggestResult(1, 0, 0, error="Fallo de red"))
+    qtbot.waitUntil(lambda: "Fallo de red" in page.status.text(), timeout=5000)
+    assert not page.review_button.isVisible()
+    assert page.status.styleSheet()
+    assert page.history.rowCount() == 1
+
+
+def test_ai_result_ignored_after_new_generation(qtbot, page):
+    from afm.ai.categorize import SuggestResult
+    page._ai_generation = 5
+    page._ai_done(4, SuggestResult(1, 1, 0))
+    assert not page.review_button.isVisible()

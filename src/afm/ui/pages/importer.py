@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -14,29 +14,39 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from afm.db import services
+from afm.ai.categorize import suggest_categories
+from afm.ai.config import make_provider
+from afm.db import services, transactions
 from afm.i18n import format_date
 from afm.importing import pipeline
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.import_wizard import ImportWizard
 from afm.ui.widgets.buttons import make_button, page_header
+from afm.ui.workers import TaskRunner
 
 ID_ROLE = Qt.UserRole
 
 
 class ImporterPage(QWidget):
+    review_requested = Signal()
+
     def __init__(self, db_path: Path | str | None = None) -> None:
         super().__init__()
         self.title = self.tr("Importar")
         self._db_path = db_path
         self.wizard: ImportWizard | None = None
+        self._runner = TaskRunner(self)
+        self._ai_generation = 0
+        self._status_base = ""
 
         heading = page_header(self.title, "file-down")
 
         self.import_button = make_button(self.tr("Importar extracto…"), "file-input", role="primary")
         self.undo_button = make_button(self.tr("Deshacer importación"), "undo-2", role="danger")
         self.status = QLabel()
+        self.review_button = make_button(self.tr("Revisar"), "wand-sparkles")
+        self.review_button.hide()
         self.history = QTableWidget(0, 6)
         self.history.setHorizontalHeaderLabels([
             self.tr("Fecha"), self.tr("Archivo"), self.tr("Cuenta"), self.tr("Filas"),
@@ -54,12 +64,17 @@ class ImporterPage(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(heading)
         layout.addLayout(buttons)
-        layout.addWidget(self.status)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status)
+        status_row.addWidget(self.review_button)
+        status_row.addStretch(1)
+        layout.addLayout(status_row)
         layout.addWidget(QLabel(self.tr("Historial de importaciones")))
         layout.addWidget(self.history, 1)
 
         self.import_button.clicked.connect(self.open_wizard)
         self.undo_button.clicked.connect(self.undo_selected)
+        self.review_button.clicked.connect(self.review_requested)
         self.history.itemSelectionChanged.connect(self._update_buttons)
         self.refresh()
 
@@ -108,7 +123,9 @@ class ImporterPage(QWidget):
             return
         with open_db(self._db_path) as conn:
             pipeline.undo_import(import_id, conn=conn)
-        self.status.setText(self.tr("Importación deshecha: «{}».").format(filename))
+        self._ai_generation += 1
+        self.review_button.hide()
+        self._set_status(self.tr("Importación deshecha: «{}».").format(filename))
         self.refresh()
 
     # ------------------------------------------------------------ asistente
@@ -124,8 +141,62 @@ class ImporterPage(QWidget):
     def _imported(self, import_id: int) -> None:
         with open_db(self._db_path) as conn:
             record = services.get_import(conn, import_id)
+        self._ai_generation += 1
+        self.review_button.hide()
         if record is not None:
-            self.status.setText(self.tr(
+            self._set_status(self.tr(
                 "Importación completada: {} nuevos y {} duplicados.").format(
                     record.rows_new, record.rows_duplicate))
         self.refresh()
+        self._start_ai(import_id)
+
+    # ------------------------------------------------------------------ IA
+    def _set_status(self, text: str, kind: str = "") -> None:
+        self._status_base = text
+        self.status.setText(text)
+        messages.set_message_style(self.status, kind)
+
+    def _start_ai(self, import_id: int) -> None:
+        with open_db(self._db_path) as conn:
+            provider = make_provider(conn)
+            pending = 0 if provider is not None else len(
+                transactions.list_ai_candidates(conn, import_id=import_id))
+        if provider is None:
+            if pending:
+                self.status.setText(self._status_base + " " + self.tr(
+                    "Puedes activar la IA en Ajustes para sugerir sus categorías."))
+            return
+        generation = self._ai_generation
+        self.status.setText(self._status_base + " " + self.tr(
+            "Consultando a la IA las categorías de los movimientos nuevos…"))
+        db_path = self._db_path
+
+        def job():  # en otro hilo: conexión propia
+            with open_db(db_path) as conn:
+                return suggest_categories(conn, import_id=import_id, provider=provider)
+
+        self._runner.run(
+            job,
+            lambda result: self._ai_done(generation, result),
+            lambda exc: self._ai_failed(generation, str(exc)),
+            background=True)
+
+    def _ai_done(self, generation: int, result) -> None:  # type: ignore[no-untyped-def]
+        if generation != self._ai_generation:
+            return
+        self.status.setText(self._status_base)
+        if result.error:
+            self._ai_failed(generation, result.error)
+            return
+        if result.assigned:
+            self.status.setText(self._status_base + " " + self.tr(
+                "La IA ha propuesto la categoría de %n movimiento(s). "
+                "Revísalos en Movimientos.", "", result.assigned))
+            self.review_button.show()
+        self.refresh()
+
+    def _ai_failed(self, generation: int, error: str) -> None:
+        if generation != self._ai_generation:
+            return
+        self._set_status(self._status_base + " " + self.tr(
+            "No se pudo consultar a la IA: {}").format(error), "error")
