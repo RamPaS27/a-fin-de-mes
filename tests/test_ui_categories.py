@@ -177,12 +177,11 @@ def test_merge_categories_reassigns_transactions_and_rules(page, conn, data, mon
     assert taxonomy.category_usage(conn)[dst] == taxonomy.Usage(2, 1)
 
 
-def test_merge_moves_children_to_grandparent(conn):
-    top = services.create_category(conn, "Top")
-    mid = services.create_category(conn, "Mid", parent_id=top.id)
+def test_merge_moves_children_to_top_level(conn):
+    mid = services.create_category(conn, "Mid")
     leaf = services.create_category(conn, "Leaf", parent_id=mid.id)
     taxonomy.merge_categories(conn, mid.id, leaf.id)  # destino colgaba de la origen
-    assert services.get_category(conn, leaf.id).parent_id == top.id
+    assert services.get_category(conn, leaf.id).parent_id is None
 
 
 def test_merge_into_itself_fails(conn):

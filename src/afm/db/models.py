@@ -176,6 +176,7 @@ class TransactionFilter:
     date_to: str | None = None
     account_id: int | None = None
     category_id: int | None = None
+    exact_category: bool = False  # True: solo esa categoría, sin sus subcategorías
     uncategorized: bool = False
     tag_id: int | None = None
     text: str | None = None

@@ -217,7 +217,19 @@ SELECT t.*, COALESCE(t.concept, t.original_concept) AS display_concept
 FROM transactions t;
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4]
+# V5: las categorías tienen como máximo dos niveles. Las de nivel 3 o más pasan a colgar
+# de su categoría raíz.
+_V5 = """
+WITH RECURSIVE tree(id, root, depth) AS (
+    SELECT id, id, 1 FROM categories WHERE parent_id IS NULL
+    UNION ALL
+    SELECT c.id, tree.root, tree.depth + 1 FROM categories c JOIN tree ON c.parent_id = tree.id
+)
+UPDATE categories SET parent_id = (SELECT root FROM tree WHERE tree.id = categories.id)
+WHERE id IN (SELECT id FROM tree WHERE depth >= 3);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5]
 LATEST_VERSION = len(MIGRATIONS)
 
 

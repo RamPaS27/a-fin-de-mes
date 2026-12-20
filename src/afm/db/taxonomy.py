@@ -12,7 +12,7 @@ from typing import Any
 
 from afm.db import services
 from afm.db.connection import transaction
-from afm.db.models import Rule
+from afm.db.models import Category, Rule
 
 _NOW = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
 
@@ -82,24 +82,56 @@ def descendant_ids(conn: sqlite3.Connection, category_id: int) -> set[int]:
 
 
 def check_parent(conn: sqlite3.Connection, category_id: int, parent_id: int | None) -> None:
-    """Lanza ValueError si poner `parent_id` como padre crearía un ciclo."""
+    """Lanza ValueError si poner `parent_id` como padre crearía un ciclo o un tercer nivel."""
     if parent_id is not None and (parent_id == category_id
                                   or parent_id in descendant_ids(conn, category_id)):
         raise ValueError("Una categoría no puede colgar de sí misma ni de una hija suya")
+    services.check_max_depth(conn, category_id, parent_id)
+
+
+def family_ids(categories: list[Category], category_id: int) -> set[int]:
+    """La categoría y sus subcategorías."""
+    return {category_id} | {c.id for c in categories if c.parent_id == category_id}
+
+
+def category_label(category: Category, by_id: dict[int, Category]) -> str:
+    """«Padre › Hija» para subcategorías; el nombre a secas para las principales."""
+    parent = by_id.get(category.parent_id) if category.parent_id is not None else None
+    return f"{parent.name} › {category.name}" if parent else category.name
+
+
+def _name_key(c: Category) -> tuple[str, int]:
+    return (c.name.casefold(), c.id)
+
+
+def ordered_categories(categories: list[Category]) -> list[Category]:
+    """Cada principal por nombre con sus subcategorías debajo (también por nombre).
+
+    Las huérfanas o con un padre que falta cuentan como principales."""
+    ids = {c.id for c in categories}
+    kids: dict[int, list[Category]] = {}
+    roots: list[Category] = []
+    for c in categories:
+        if c.parent_id is not None and c.parent_id in ids and c.parent_id != c.id:
+            kids.setdefault(c.parent_id, []).append(c)
+        else:
+            roots.append(c)
+    out: list[Category] = []
+    for r in sorted(roots, key=_name_key):
+        out.append(r)
+        out.extend(sorted(kids.get(r.id, ()), key=_name_key))
+    return out
 
 
 def _move_children_up(conn: sqlite3.Connection, category_id: int) -> None:
-    """Las hijas pasan a colgar del padre de `category_id` (nunca crea ciclos)."""
-    cat = services.get_category(conn, category_id)
-    assert cat is not None
-    conn.execute("UPDATE categories SET parent_id = ? WHERE parent_id = ?",
-                 (cat.parent_id, category_id))
+    """Las hijas de `category_id` pasan a principales (así nunca hay tres niveles)."""
+    conn.execute("UPDATE categories SET parent_id = NULL WHERE parent_id = ?", (category_id,))
 
 
 def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
     """Reasigna movimientos y reglas de `source_id` a `target_id` y borra la origen.
 
-    Las hijas de la origen pasan a su padre. Se conserva el origen (manual/regla) de cada
+    Las hijas de la origen pasan a principales. Se conserva el origen (manual/regla) de cada
     asignación. Devuelve cuántos movimientos se reasignaron.
     """
     if source_id == target_id:
@@ -115,7 +147,7 @@ def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -
                             if a.get("type") == "set_category" and a.get("value") == source_id else a
                             for a in rule.actions]
             services.update_rule(conn, rule)
-        # Si el destino colgaba de la origen, hereda el padre de esta.
+        # Las hijas de la origen (el destino puede ser una de ellas) pasan a principales.
         _move_children_up(conn, source_id)
         services.delete_category(conn, source_id)
     return moved

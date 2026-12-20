@@ -77,8 +77,12 @@ def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
     if f.uncategorized:
         cl.append("t.category_id IS NULL")
     elif f.category_id is not None:
-        cl.append("t.category_id = ?")
-        args.append(f.category_id)
+        if f.exact_category:
+            cl.append("t.category_id = ?")
+            args.append(f.category_id)
+        else:
+            cl.append("t.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)")
+            args += [f.category_id, f.category_id]
     if f.pending_review:
         cl.append("t.category_source = 'ai'")
     if f.kind == "income":

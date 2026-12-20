@@ -2,10 +2,10 @@ import sqlite3
 
 import pytest
 
-from afm.db import backup, paths, services
+from afm.db import backup, paths, services, taxonomy
 from afm.db.connection import connect
 from afm.db.migrations import APPLICATION_ID, LATEST_VERSION, MIGRATIONS
-from afm.db.models import NewTransaction, TransactionFilter
+from afm.db.models import Category, NewTransaction, TransactionFilter
 from afm.db.transactions import (
     accept_ai_categories,
     count_pending_review,
@@ -288,7 +288,7 @@ def test_import_older_version_gets_migrated(tmp_path):
     target = tmp_path / "t" / "afm.sqlite"
     backup.import_database(old, target)  # migra con una conexión sin foreign_keys
     c2 = connect(target)
-    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 4
+    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 5
     assert [t.name for t in get_transaction(c2, 1).tags] == ["viaje"]
     assert c2.execute("PRAGMA foreign_key_check").fetchall() == []
     c2.close()
@@ -329,7 +329,7 @@ def test_migration_v3_to_v4_keeps_rows_tags_and_cascades(tmp_path):
     _v3_database(db)
     c = connect(db)
     try:
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION
         assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert c.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 3
         assert c.execute("SELECT COUNT(*) FROM transaction_tags").fetchone()[0] == 4
@@ -436,3 +436,113 @@ def test_paths_portable(tmp_path, monkeypatch):
     assert paths.data_dir() == tmp_path / "datos"
     assert paths.db_path() == tmp_path / "datos" / "afm.sqlite"
     assert paths.backups_dir() == tmp_path / "datos" / "backups"
+
+
+# ------------------------------------------------------------ subcategorías
+def _tree(conn):
+    """A (principal) con hijas A1 y A2; B principal; C principal."""
+    a = services.create_category(conn, "A_")
+    a1 = services.create_category(conn, "A1_", parent_id=a.id)
+    a2 = services.create_category(conn, "A2_", parent_id=a.id)
+    b = services.create_category(conn, "B_")
+    c = services.create_category(conn, "C_")
+    return a, a1, a2, b, c
+
+
+def test_max_two_levels_on_create_and_update(conn):
+    a, a1, _a2, b, _c = _tree(conn)
+    with pytest.raises(ValueError, match="dos niveles"):
+        services.create_category(conn, "X_", parent_id=a1.id)
+    a1b = services.get_category(conn, a1.id)
+    assert a1b is not None
+    a1b.parent_id = a1.id
+    with pytest.raises(ValueError):
+        services.update_category(conn, a1b)
+    with pytest.raises(ValueError, match="dos niveles"):
+        services.create_category(conn, "Y_", parent_id=a1.id)
+    # B colgando de A1 (que ya tiene padre): tercer nivel
+    bb = services.get_category(conn, b.id)
+    bb.parent_id = a1.id
+    with pytest.raises(ValueError, match="dos niveles"):
+        services.update_category(conn, bb)
+    # A tiene hijas: no puede colgar de B
+    aa = services.get_category(conn, a.id)
+    aa.parent_id = b.id
+    with pytest.raises(ValueError, match="subcategorías"):
+        services.update_category(conn, aa)
+    with pytest.raises(ValueError):
+        taxonomy.check_parent(conn, a.id, b.id)
+    taxonomy.check_parent(conn, b.id, a.id)  # válido
+
+
+def test_migration_flattens_three_levels(tmp_path):
+    path = tmp_path / "v4.sqlite"
+    c = sqlite3.connect(path, isolation_level=None)
+    c.execute("PRAGMA foreign_keys = ON")
+    c.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    for i in range(4):
+        c.executescript(f"BEGIN;{MIGRATIONS[i]}PRAGMA user_version = {i + 1};COMMIT;")
+    c.executescript("""
+        INSERT INTO accounts (id, name) VALUES (1, 'Cuenta');
+        INSERT INTO imports (id, account_id, filename, file_sha256) VALUES (1, 1, 'a', 'x');
+        INSERT INTO categories (id, name, parent_id) VALUES
+            (101, 'N1', NULL), (102, 'N2', 101), (103, 'N3', 102), (104, 'N4', 103),
+            (105, 'N2b', 101);
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key, category_id) VALUES
+            (1, 1, 1, '2026-01-01', -1, 'a', '{}', 'k1', 103),
+            (2, 1, 1, '2026-01-01', -1, 'a', '{}', 'k2', 104);
+    """)
+    c.close()
+    c2 = connect(path)
+    parents = {r[0]: r[1] for r in c2.execute("SELECT id, parent_id FROM categories WHERE id > 100")}
+    assert parents == {101: None, 102: 101, 103: 101, 104: 101, 105: 101}
+    assert count_transactions(c2) == 2
+    assert [r[0] for r in c2.execute("SELECT category_id FROM transactions ORDER BY id")] == [103, 104]
+    c2.close()
+
+
+def test_taxonomy_pure_helpers(conn):
+    a, a1, a2, b, c = _tree(conn)
+    cats = services.list_categories(conn)
+    assert taxonomy.family_ids(cats, a.id) == {a.id, a1.id, a2.id}
+    assert taxonomy.family_ids(cats, a1.id) == {a1.id}
+    by_id = {x.id: x for x in cats}
+    assert taxonomy.category_label(by_id[a1.id], by_id) == "A_ › A1_"
+    assert taxonomy.category_label(by_id[a.id], by_id) == "A_"
+    orphan = Category(9999, "AA_huérfana", "#000000", 8888, "sin_clasificar", False)
+    out = taxonomy.ordered_categories([by_id[a2.id], by_id[c.id], by_id[a1.id], by_id[b.id],
+                                       by_id[a.id], orphan])
+    assert [x.name for x in out] == ["A_", "A1_", "A2_", "AA_huérfana", "B_", "C_"]
+
+
+def test_filter_includes_children_unless_exact(conn):
+    a, a1, a2, b, _c = _tree(conn)
+    acc, imp = _setup(conn)
+    for i, cat in enumerate((a, a1, a2, b)):
+        tid = insert_transaction(conn, _tx(acc, imp, f"s{i}"))
+        update_transaction(conn, tid, category_id=cat.id)
+    assert count_transactions(conn, TransactionFilter(category_id=a.id)) == 3
+    assert count_transactions(conn, TransactionFilter(category_id=a.id, exact_category=True)) == 1
+    assert count_transactions(conn, TransactionFilter(category_id=a1.id)) == 1
+
+
+def test_merge_and_delete_keep_two_levels(conn):
+    a, a1, a2, _b, _c = _tree(conn)
+    taxonomy.delete_category(conn, a.id)  # sin uso: las hijas suben
+    assert services.get_category(conn, a1.id).parent_id is None
+    assert services.get_category(conn, a2.id).parent_id is None
+    # fusionar principal con hijas en una subcategoría
+    p = services.create_category(conn, "P_")
+    p1 = services.create_category(conn, "P1_", parent_id=p.id)
+    q = services.create_category(conn, "Q_")
+    q1 = services.create_category(conn, "Q1_", parent_id=q.id)
+    taxonomy.merge_categories(conn, p.id, q1.id)
+    assert services.get_category(conn, p1.id).parent_id is None
+    assert services.get_category(conn, q1.id).parent_id == q.id
+    # fusionar una principal en su propia hija
+    taxonomy.merge_categories(conn, q.id, q1.id)
+    assert services.get_category(conn, q1.id).parent_id is None
+    for cat in services.list_categories(conn, include_archived=True):
+        parent = services.get_category(conn, cat.parent_id) if cat.parent_id else None
+        assert parent is None or parent.parent_id is None

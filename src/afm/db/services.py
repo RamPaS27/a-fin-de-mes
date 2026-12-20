@@ -156,8 +156,22 @@ def find_imports_by_sha256(conn: sqlite3.Connection, sha256: str) -> list[Import
 
 
 # ------------------------------------------------------------- categorías
+def check_max_depth(conn: sqlite3.Connection, category_id: int | None, parent_id: int | None) -> None:
+    """Lanza ValueError si colgar `category_id` (None si es nueva) de `parent_id` daría más de
+    dos niveles (categoría → subcategoría)."""
+    if parent_id is None:
+        return
+    parent = get_category(conn, parent_id)
+    if parent is not None and parent.parent_id is not None:
+        raise ValueError("Una subcategoría no puede tener subcategorías: solo hay dos niveles")
+    if category_id is not None and conn.execute(
+            "SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1", (category_id,)).fetchone():
+        raise ValueError("Una categoría con subcategorías no puede ser subcategoría de otra")
+
+
 def create_category(conn: sqlite3.Connection, name: str, *, color: str = "#9E9E9E",
                     parent_id: int | None = None, nature: str = "sin_clasificar") -> Category:
+    check_max_depth(conn, None, parent_id)
     new_id = _ins(conn, "INSERT INTO categories (name, color, parent_id, nature) VALUES (?,?,?,?)",
                   (name, _check_color(color), parent_id, _check_nature(nature)))
     return get_category(conn, new_id)  # type: ignore[return-value]
@@ -183,6 +197,7 @@ def list_categories(conn: sqlite3.Connection, *, include_archived: bool = False)
 def update_category(conn: sqlite3.Connection, c: Category) -> None:
     if c.parent_id == c.id:
         raise ValueError("Una categoría no puede ser su propio padre")
+    check_max_depth(conn, c.id, c.parent_id)
     conn.execute("UPDATE categories SET name=?, color=?, parent_id=?, nature=?, archived=? "
                  "WHERE id=?", (c.name, _check_color(c.color), c.parent_id,
                                 _check_nature(c.nature), int(c.archived), c.id))
