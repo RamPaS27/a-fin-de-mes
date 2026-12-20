@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QLocale, QSignalBlocker, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QGroupBox,
     QHBoxLayout,
@@ -25,6 +26,14 @@ from afm.db.backup import BackupError
 from afm.i18n import DEFAULT_LANGUAGE, LOCALES_DIR, get_language
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
+from afm.ui.theme import (
+    DEFAULT_THEME_KEY,
+    THEME_KEYS,
+    apply_theme,
+    save_theme_key,
+    saved_theme_key,
+    theme_display_name,
+)
 
 
 def available_languages() -> list[tuple[str, str]]:
@@ -108,10 +117,20 @@ class AjustesPage(QWidget):
         v = QVBoxLayout(lang_box)
         v.addWidget(self.language_combo)
 
+        # ---- apariencia
+        self.theme_combo = QComboBox()
+        appearance_box = QGroupBox(self.tr("Apariencia"))
+        v = QVBoxLayout(appearance_box)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(self.tr("Tema:")))
+        row.addWidget(self.theme_combo, 1)
+        v.addLayout(row)
+
         layout = QVBoxLayout(self)
         layout.addWidget(heading)
         layout.addWidget(data_box)
         layout.addWidget(backups_box)
+        layout.addWidget(appearance_box)
         layout.addWidget(lang_box)
         layout.addWidget(self.status_label)
         layout.addStretch(1)
@@ -125,6 +144,7 @@ class AjustesPage(QWidget):
         self.backups_list.itemSelectionChanged.connect(self._update_buttons)
         self.keep_spin.editingFinished.connect(self._save_keep)
         self.language_combo.currentIndexChanged.connect(self._language_changed)
+        self.theme_combo.currentIndexChanged.connect(self._theme_changed)
         self.refresh()
 
     # ------------------------------------------------------------ rutas
@@ -145,6 +165,7 @@ class AjustesPage(QWidget):
             self.keep_spin.setValue(backup.get_keep(self.db_file))
         self._fill_backups()
         self._fill_languages()
+        self._fill_themes()
 
     def _fill_backups(self) -> None:
         self.backups_list.clear()
@@ -169,6 +190,18 @@ class AjustesPage(QWidget):
                 self.language_combo.addItem(name, code)
             idx = self.language_combo.findData(current)
             self.language_combo.setCurrentIndex(max(idx, 0))
+
+    def _fill_themes(self) -> None:
+        try:
+            with open_db(self._db_path) as conn:
+                current = saved_theme_key(conn)
+        except sqlite3.Error:
+            current = DEFAULT_THEME_KEY
+        with QSignalBlocker(self.theme_combo):
+            self.theme_combo.clear()
+            for key in THEME_KEYS:
+                self.theme_combo.addItem(theme_display_name(key), key)
+            self.theme_combo.setCurrentIndex(max(self.theme_combo.findData(current), 0))
 
     def _update_buttons(self) -> None:
         self.restore_button.setEnabled(self.backups_list.currentItem() is not None)
@@ -264,3 +297,16 @@ class AjustesPage(QWidget):
             services.set_setting(conn, "language", code)
         messages.info(self, self.tr("Idioma"),
                       self.tr("Reinicia la aplicación para aplicar el nuevo idioma."))
+
+    def _theme_changed(self) -> None:
+        """Aplica el tema al momento (sin reiniciar) y lo guarda."""
+        key = self.theme_combo.currentData()
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, key)
+        save_theme_key(key, self._db_path)
+
+    def set_theme_key(self, key: str) -> None:
+        """Refleja en el combo un tema cambiado desde fuera (p. ej. el botón sol/luna)."""
+        with QSignalBlocker(self.theme_combo):
+            self.theme_combo.setCurrentIndex(max(self.theme_combo.findData(key), 0))

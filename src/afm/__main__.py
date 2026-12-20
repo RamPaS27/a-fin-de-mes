@@ -114,6 +114,7 @@ def main() -> int:
     from afm.db.connection import connect
     from afm.i18n import get_language, setup_translations
     from afm.ui.main_window import MainWindow
+    from afm.ui.theme import apply_theme, saved_theme_key
 
     app = QApplication(sys.argv)
     app.setApplicationName("afm")
@@ -127,6 +128,7 @@ def main() -> int:
         log.exception("No se pudo crear la copia de seguridad")
     conn = connect()
     setup_translations(app, get_language(conn))
+    apply_theme(app, saved_theme_key(conn))  # ya fija Fusion (sin repetirlo si Wine lo hizo)
     win = MainWindow()
     win.show()
     if os.environ.get("AFM_SMOKE_TEST"):  # comprobación de arranque (empaquetado/CI): cierra solo

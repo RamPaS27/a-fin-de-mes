@@ -565,7 +565,7 @@ class AnalysisPage(QWidget):
     def changeEvent(self, event: QEvent) -> None:  # type: ignore[override]
         super().changeEvent(event)
         if event.type() == QEvent.PaletteChange and not self._building and not self._refreshing:
-            QTimer.singleShot(0, self.refresh)  # tema claro/oscuro: se repintan los gráficos
+            QTimer.singleShot(0, self, self.refresh)  # tema claro/oscuro: se repintan los gráficos
 
     def refresh(self) -> None:
         """Vuelve a leer los datos y redibuja todas las pestañas."""
