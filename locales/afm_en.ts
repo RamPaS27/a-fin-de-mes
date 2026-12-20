@@ -751,257 +751,257 @@ Detalles en el registro:
 <context>
     <name>AjustesPage</name>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="70"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="71"/>
         <source>Ajustes</source>
         <translation type="unfinished">Settings</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="81"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="82"/>
         <source>Abrir carpeta</source>
         <translation>Open folder</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="82"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="83"/>
         <source>Exportar base de datos…</source>
         <translation>Export database…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="83"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="84"/>
         <source>Importar base de datos…</source>
         <translation>Import database…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="84"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="85"/>
         <source>Exportar movimientos…</source>
         <translation>Export transactions…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="88"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="89"/>
         <source>Datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="101"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="102"/>
         <source>Restaurar</source>
         <translation>Restore</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="102"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="103"/>
         <source>Abrir carpeta de copias</source>
         <translation>Open backups folder</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="105"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="106"/>
         <source>Copias de seguridad</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="112"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="113"/>
         <source>Copias a conservar:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="118"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="362"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="119"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="363"/>
         <source>Idioma</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="124"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="125"/>
         <source>Apariencia</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="127"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="128"/>
         <source>Tema:</source>
         <translation>Theme:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="133"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="134"/>
         <source>Sugerir la categoría de los movimientos nuevos con IA</source>
         <translation>Suggest the category of new transactions with AI</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="138"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="139"/>
         <source>Guardar token</source>
         <translation>Save token</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="139"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="140"/>
         <source>Borrar token</source>
         <translation>Delete token</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="140"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="141"/>
         <source>Probar conexión</source>
         <translation>Test connection</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="146"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="147"/>
         <source>Solo se envía el concepto del movimiento, si es ingreso o gasto, y los nombres de tus categorías. Nunca importes, fechas ni cuentas. El token se guarda en tu carpeta de datos, fuera de la base de datos.</source>
         <translation>Only the transaction description, whether it is income or expense, and the names of your categories are sent. Never amounts, dates or accounts. The token is stored in your data folder, outside the database.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="151"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="152"/>
         <source>Crea un token de acceso personal (PAT) de grano fino en GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens, con el permiso «Models: read».</source>
         <translation>Create a fine-grained personal access token (PAT) on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens, with the “Models: read” permission.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="157"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="158"/>
         <source>Inteligencia artificial</source>
         <translation>Artificial intelligence</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="164"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="165"/>
         <source>Proveedor:</source>
         <translation>Provider:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="165"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="166"/>
         <source>Modelo:</source>
         <translation>Model:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="171"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="172"/>
         <source>Token:</source>
         <translation>Token:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="223"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="224"/>
         <source>Base de datos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="225"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="226"/>
         <source>Modo portable: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="226"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="227"/>
         <source>activado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="226"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="227"/>
         <source>desactivado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="238"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="239"/>
         <source>{} — {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="286"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="287"/>
         <source>Exportar base de datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="287"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="288"/>
         <source>Base de datos SQLite (*.sqlite)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="295"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="348"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="296"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="349"/>
         <source>No se ha podido exportar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="297"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="298"/>
         <source>Base de datos exportada a {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="301"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="302"/>
         <source>Importar base de datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="302"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="303"/>
         <source>Base de datos SQLite (*.sqlite *.db);;Todos (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="308"/>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="329"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="309"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="330"/>
         <source>No se puede importar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="320"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="321"/>
         <source>Reemplazar los datos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="321"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="322"/>
         <source>Esto reemplazará todos los datos actuales por los del archivo. Antes se hará una copia de seguridad de los datos actuales.
 
 ¿Continuar?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="332"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="333"/>
         <source>Datos reemplazados desde {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="338"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="339"/>
         <source>Exportar movimientos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="339"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="340"/>
         <source>Libro de Excel (*.xlsx);;CSV (*.csv)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="350"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="351"/>
         <source>Movimientos exportados a {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="363"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="364"/>
         <source>Reinicia la aplicación para aplicar el nuevo idioma.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="392"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="393"/>
         <source>GitHub Copilot (GitHub Models)</source>
         <translation>GitHub Copilot (GitHub Models)</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="404"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="405"/>
         <source>Token guardado</source>
         <translation>Token saved</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="428"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="429"/>
         <source>Escribe el token antes de guardarlo.</source>
         <translation>Enter the token before saving it.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="437"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="438"/>
         <source>Token guardado.</source>
         <translation>Token saved.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="447"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="448"/>
         <source>Token borrado.</source>
         <translation>Token deleted.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="453"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="454"/>
         <source>Falta el token.</source>
         <translation>The token is missing.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="456"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="457"/>
         <source>Probando la conexión…</source>
         <translation>Testing the connection…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/ajustes.py" line="462"/>
+        <location filename="../src/afm/ui/pages/ajustes.py" line="463"/>
         <source>Conexión correcta</source>
         <translation>Connection successful</translation>
     </message>
@@ -1821,7 +1821,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>CategoryDelegate</name>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="400"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="441"/>
         <source>Sin categoría</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3332,89 +3332,94 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>TransactionsModel</name>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="143"/>
         <source>Fecha</source>
         <translation type="unfinished">Date</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="143"/>
         <source>Cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="143"/>
         <source>Concepto</source>
         <translation type="unfinished">Description</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="143"/>
         <source>Categoría</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="144"/>
         <source>Etiquetas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="144"/>
         <source>Importe</source>
         <translation type="unfinished">Amount</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="144"/>
         <source>Saldo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="144"/>
         <source>Notas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="146"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="154"/>
         <source>R</source>
         <comment>inicial de «regla», icono del concepto</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="148"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="156"/>
         <source>M</source>
         <comment>inicial de «manual», icono del concepto</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="302"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="338"/>
         <source>Cambiado por la regla «{}»</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="303"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="339"/>
         <source>Cambiado por una regla</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="304"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="340"/>
         <source>Cambiado manualmente</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="307"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="343"/>
         <source>Concepto original: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="313"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="349"/>
         <source>Categoría asignada por la regla «{}»</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="314"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="350"/>
         <source>Categoría asignada por una regla</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="355"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="352"/>
+        <source>Categoría sugerida por la IA; pendiente de validar</source>
+        <translation>Category suggested by the AI; pending validation</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="396"/>
         <source>Sin categoría</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3422,93 +3427,109 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>TransactionsPage</name>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="488"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="529"/>
         <source>Movimientos</source>
         <translation type="unfinished">Transactions</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="502"/>
-        <location filename="../src/afm/ui/pages/transactions.py" line="745"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="543"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="807"/>
         <source>Todo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="502"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="543"/>
         <source>Este mes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="503"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="544"/>
         <source>Mes anterior</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="504"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="545"/>
         <source>Un mes…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="504"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="545"/>
         <source>Rango…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="522"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="563"/>
         <source>Ingresos y gastos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="522"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="563"/>
         <source>Solo ingresos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="523"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="564"/>
         <source>Solo gastos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="526"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="567"/>
         <source>Buscar en el concepto o las notas…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="528"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="569"/>
         <source>Solo sin categoría</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="529"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="570"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="768"/>
+        <source>Pendientes de revisar ({})</source>
+        <translation>Pending review ({})</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="571"/>
         <source>Mostrar concepto original</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="533"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="573"/>
+        <source>Sugerir categorías con IA</source>
+        <translation>Suggest categories with AI</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="574"/>
+        <source>Pide a la IA la categoría de los movimientos sin categoría del filtro actual</source>
+        <translation>Asks the AI for the category of the uncategorized transactions in the current filter</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="583"/>
         <source>Periodo:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="593"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="648"/>
         <source>No se ha podido guardar el cambio</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="614"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="669"/>
         <source>Todas las cuentas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="618"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="673"/>
         <source>Todas las categorías</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="620"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="675"/>
         <source>Todas las etiquetas</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/transactions.py" line="706"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="766"/>
         <source>%n movimiento(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -3516,70 +3537,108 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="707"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="769"/>
         <source>Ingresos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="708"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="770"/>
         <source>Gastos: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="709"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="771"/>
         <source>Balance: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="742"/>
-        <location filename="../src/afm/ui/pages/transactions.py" line="766"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="804"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="839"/>
         <source>Restaurar original</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="743"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="805"/>
         <source>Concepto</source>
         <translation type="unfinished">Description</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="744"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="806"/>
         <source>Categoría</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="748"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="810"/>
         <source>Asignar categoría a la selección…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="749"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="811"/>
         <source>Asignar categoría…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="750"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="812"/>
         <source>Asignar etiquetas a la selección…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="751"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="813"/>
         <source>Asignar etiquetas…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="753"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="817"/>
+        <source>Validar categorías de la selección</source>
+        <translation>Validate categories of the selection</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="817"/>
+        <source>Validar categoría</source>
+        <translation>Validate category</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="821"/>
+        <source>Sugerir categoría con IA</source>
+        <translation>Suggest category with AI</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="826"/>
         <source>Crear regla a partir de este movimiento…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="755"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="828"/>
         <source>Ver fila original del banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/transactions.py" line="767"/>
+        <location filename="../src/afm/ui/pages/transactions.py" line="840"/>
         <source>Se restaurarán también el concepto y la categoría, y se borrarán las notas. ¿Continuar?</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="881"/>
+        <source>La IA no está configurada: falta activarla o el token.</source>
+        <translation>The AI is not configured: it must be enabled and have a token.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="887"/>
+        <source>No hay movimientos sin categoría que consultar.</source>
+        <translation>There are no uncategorized transactions to ask about.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/transactions.py" line="890"/>
+        <source>Consultando a la IA…</source>
+        <translation>Asking the AI…</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/transactions.py" line="905"/>
+        <source>La IA ha propuesto la categoría de %n movimiento(s)</source>
+        <translation>
+            <numerusform>The AI has suggested the category of %n transaction</numerusform>
+            <numerusform>The AI has suggested the category of %n transactions</numerusform>
+        </translation>
     </message>
 </context>
 <context>

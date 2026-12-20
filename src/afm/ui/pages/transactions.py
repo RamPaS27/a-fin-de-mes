@@ -1,6 +1,7 @@
 """Página «Movimientos»: tabla con carga diferida, filtros, edición en línea y menú contextual."""
 from __future__ import annotations
 
+import dataclasses
 import sqlite3
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, timedelta
@@ -42,6 +43,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from afm.ai import categorize
+from afm.ai import config as ai_config
 from afm.db import services, transactions
 from afm.db.connection import transaction as db_transaction
 from afm.db.models import Account, Category, Tag, Transaction, TransactionFilter, TransactionTotals
@@ -53,8 +56,10 @@ from afm.ui.icons import (
     amount_color,
     badge_icon,
     color_dot_icon,
+    color_dot_with_icon,
     contrast_text_color,
     expense_color,
+    icon,
     income_color,
     muted_color,
 )
@@ -67,7 +72,8 @@ from afm.ui.transaction_dialogs import (
     TagsDialog,
     fill_category_combo,
 )
-from afm.ui.widgets.buttons import page_header
+from afm.ui.widgets.buttons import make_button, page_header
+from afm.ui.workers import TaskRunner
 
 _ROOT = QModelIndex()
 TX_ROLE = Qt.UserRole + 1  # el `Transaction` completo de la fila
@@ -126,6 +132,7 @@ class TransactionsModel(QAbstractTableModel):
         self.filter = TransactionFilter()
         self.rows: list[Transaction] = []
         self.total = 0
+        self.pending_count = 0  # categorías propuestas por la IA sin revisar (toda la BD)
         self.totals = TransactionTotals(0, 0, 0)
         self.accounts: dict[int, Account] = {}
         self.categories: list[Category] = []
@@ -137,6 +144,7 @@ class TransactionsModel(QAbstractTableModel):
             self.tr("Etiquetas"), self.tr("Importe"), self.tr("Saldo"), self.tr("Notas")]
         self._rule_icon = QIcon()
         self._manual_icon = QIcon()
+        self._ai_icons: dict[str, QIcon] = {}
         self._build_badges()
         theme_manager().theme_changed.connect(self._theme_changed)
 
@@ -147,6 +155,18 @@ class TransactionsModel(QAbstractTableModel):
                                      theme.accent)
         self._manual_icon = badge_icon(self.tr("M", "inicial de «manual», icono del concepto"),
                                        theme.warning)
+        self._ai_icons.clear()  # `_ai_icon` los vuelve a crear con los colores del tema
+
+    def _ai_icon(self, dot_color: str | None) -> QIcon:
+        """Varita de la IA (color de acento) con el punto de la categoría, si lo hay."""
+        key = dot_color or ""
+        if key not in self._ai_icons:
+            theme = current_theme()
+            self._ai_icons[key] = (
+                color_dot_with_icon(dot_color, "wand-sparkles", theme.accent, theme.base,
+                                    theme.highlighted_text, theme.highlight)
+                if dot_color else icon("wand-sparkles", theme.accent))
+        return self._ai_icons[key]
 
     def _theme_changed(self, *_args: object) -> None:
         """Recalcula los colores guardados y repinta todas las celdas."""
@@ -175,6 +195,7 @@ class TransactionsModel(QAbstractTableModel):
             self.total = transactions.count_transactions(conn, self.filter)
             self.totals = transactions.transaction_totals(conn, self.filter)
             first = transactions.list_transactions(conn, self.filter, limit=self.page_size)
+            self.pending_count = transactions.count_pending_review(conn)
         self.beginResetModel()
         self.rows = first
         self.endResetModel()
@@ -225,7 +246,19 @@ class TransactionsModel(QAbstractTableModel):
                     self.dataChanged.emit(self.index(row, 0), self.index(row, len(self._headers) - 1))
         with open_db(self._db_path) as conn:
             self.totals = transactions.transaction_totals(conn, self.filter)
+            self.pending_count = transactions.count_pending_review(conn)
         self.totals_changed.emit()
+
+    def uncategorized_ids(self, tx_ids: Sequence[int] | None = None) -> list[int]:
+        """Ids sin categoría (ni propuesta de la IA) entre `tx_ids` o, sin ellos, entre todos los
+        del filtro actual (también los que aún no se han cargado en la tabla)."""
+        with open_db(self._db_path) as conn:
+            if tx_ids is not None:
+                return [t.id for t in transactions.get_transactions(conn, list(tx_ids))
+                        if t.category_id is None and t.category_source == "none"]
+            f = dataclasses.replace(self.filter, uncategorized=True, pending_review=False)
+            return [t.id for t in transactions.list_transactions(conn, f)
+                    if t.category_source == "none"]
 
     # ------------------------------------------------------------ edición
     def _write(self, tx_ids: Sequence[int], action: Callable[[sqlite3.Connection], None]) -> bool:
@@ -251,6 +284,10 @@ class TransactionsModel(QAbstractTableModel):
     def set_category(self, tx_ids: Sequence[int], category_id: int | None) -> bool:
         return self._write(tx_ids, lambda c: transactions.set_category_many(
             c, tx_ids, category_id))
+
+    def accept_ai(self, tx_ids: Sequence[int]) -> bool:
+        """Da por buenas las categorías propuestas por la IA (pasan a «manual»)."""
+        return self._write(tx_ids, lambda c: transactions.accept_ai_categories(c, tx_ids))
 
     def set_tags(self, tx_ids: Sequence[int], tag_ids: Sequence[int], *, replace: bool = True
                  ) -> bool:
@@ -312,6 +349,8 @@ class TransactionsModel(QAbstractTableModel):
             name = self.rule_names.get(tx.category_rule_id) if tx.category_rule_id else None
             lines.append(self.tr("Categoría asignada por la regla «{}»").format(name)
                          if name else self.tr("Categoría asignada por una regla"))
+        if col == COL_CATEGORY and tx.category_source == "ai":
+            lines.append(self.tr("Categoría sugerida por la IA; pendiente de validar"))
         return "\n".join(lines)
 
     def data(self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.DisplayRole) -> Any:
@@ -329,6 +368,9 @@ class TransactionsModel(QAbstractTableModel):
                     COL_CATEGORY: tx.category_id or NO_CATEGORY,
                     COL_TAGS: [t.id for t in tx.tags]}.get(col)
         if role == Qt.DecorationRole:
+            if col == COL_CATEGORY and tx.category_source == "ai":
+                cat = self.category_by_id.get(tx.category_id) if tx.category_id else None
+                return self._ai_icon(cat.color if cat else None)
             if col == COL_CATEGORY and tx.category_id in self.category_by_id:
                 return color_dot_icon(self.category_by_id[tx.category_id].color)
             if col == COL_CONCEPT and not self.show_original and self.concept_modified(tx):
@@ -526,7 +568,16 @@ class TransactionsPage(QWidget):
         self.search_edit.setPlaceholderText(self.tr("Buscar en el concepto o las notas…"))
         self.search_edit.setClearButtonEnabled(True)
         self.uncategorized_check = QCheckBox(self.tr("Solo sin categoría"))
+        self.pending_review_check = QCheckBox(self.tr("Pendientes de revisar ({})").format(0))
         self.original_check = QCheckBox(self.tr("Mostrar concepto original"))
+        self.ai_suggest_button = make_button(
+            self.tr("Sugerir categorías con IA"), "wand-sparkles",
+            tooltip=self.tr("Pide a la IA la categoría de los movimientos sin categoría "
+                            "del filtro actual"))
+        self.ai_suggest_button.setVisible(False)
+        self.ai_status_label = QLabel()
+        self.ai_status_label.setVisible(False)
+        self._ai_runner = TaskRunner(self)
         self._fill_filter_combos()
 
         row1 = QHBoxLayout()
@@ -538,7 +589,10 @@ class TransactionsPage(QWidget):
         row2 = QHBoxLayout()
         row2.addWidget(self.search_edit, 1)
         row2.addWidget(self.uncategorized_check)
+        row2.addWidget(self.pending_review_check)
         row2.addWidget(self.original_check)
+        row2.addWidget(self.ai_suggest_button)
+        row2.addWidget(self.ai_status_label)
 
         # --- tabla
         self.table = TransactionsView()
@@ -586,6 +640,8 @@ class TransactionsPage(QWidget):
         self.from_edit.dateChanged.connect(self._filters_changed)
         self.to_edit.dateChanged.connect(self._filters_changed)
         self.uncategorized_check.toggled.connect(self._filters_changed)
+        self.pending_review_check.toggled.connect(self._filters_changed)
+        self.ai_suggest_button.clicked.connect(lambda: self.suggest_with_ai())
         self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
         self.original_check.toggled.connect(self.model.set_show_original)
         self.model.totals_changed.connect(self._update_totals)
@@ -648,6 +704,7 @@ class TransactionsPage(QWidget):
             date_from=d_from, date_to=d_to, account_id=self.account_combo.currentData(),
             category_id=None if cat in (None, NO_CATEGORY) else cat,
             uncategorized=self.uncategorized_check.isChecked(),
+            pending_review=self.pending_review_check.isChecked(),
             tag_id=self.tag_combo.currentData(), text=self.search_edit.text().strip() or None,
             kind=self.kind_combo.currentData())
 
@@ -655,15 +712,18 @@ class TransactionsPage(QWidget):
         """Aplica los filtros actuales y vuelve a cargar la tabla."""
         self._search_timer.stop()
         self.model.set_filter(self.current_filter())
+        self._update_ai_visibility()
 
     def show_filtered(self, *, category_id: int | None = None, tag_id: int | None = None,
                       uncategorized: bool = False, date_from: str | None = None,
                       date_to: str | None = None, account_id: int | None = None,
-                      text: str | None = None, kind: str | None = None) -> None:
+                      text: str | None = None, kind: str | None = None,
+                      pending_review: bool = False) -> None:
         """Deja solo los filtros indicados; el resto se queda en «todo».
 
         Sin fechas, todo el periodo; con `date_from` y/o `date_to` (ISO), el rango. `uncategorized`
-        muestra solo los movimientos sin categoría. `kind` es 'income' o 'expense'.
+        muestra solo los movimientos sin categoría; `pending_review`, solo los de categoría
+        propuesta por la IA sin validar. `kind` es 'income' o 'expense'.
         """
         self.model.reload_reference()
         self._fill_filter_combos()
@@ -681,6 +741,7 @@ class TransactionsPage(QWidget):
             self.account_combo.setCurrentIndex(max(self.account_combo.findData(account_id), 0))
             self.kind_combo.setCurrentIndex(max(self.kind_combo.findData(kind), 0))
             self.uncategorized_check.setChecked(uncategorized)
+            self.pending_review_check.setChecked(pending_review)
             self.search_edit.setText(text or "")
             self.category_combo.setCurrentIndex(
                 max(self.category_combo.findData(category_id if category_id is not None
@@ -704,6 +765,8 @@ class TransactionsPage(QWidget):
     def _update_totals(self) -> None:
         tot = self.model.totals
         self.count_label.setText(self.tr("%n movimiento(s)", "", tot.count))
+        self.pending_review_check.setText(
+            self.tr("Pendientes de revisar ({})").format(self.model.pending_count))
         self.income_label.setText(self.tr("Ingresos: {}").format(format_money(tot.income_cents)))
         self.expense_label.setText(self.tr("Gastos: {}").format(format_money(tot.expense_cents)))
         self.balance_label.setText(self.tr("Balance: {}").format(format_money(tot.balance_cents)))
@@ -750,6 +813,17 @@ class TransactionsPage(QWidget):
         menu.addAction(self.tr("Asignar etiquetas a la selección…") if many
                        else self.tr("Asignar etiquetas…"), lambda: self.edit_tags(rows))
         menu.addSeparator()
+        txs = [self.model.transaction_at(r) for r in rows]
+        validate: QAction = menu.addAction(
+            self.tr("Validar categorías de la selección") if many else self.tr("Validar categoría"),
+            lambda: self.validate_ai_categories(rows))
+        validate.setEnabled(any(t.category_source == "ai" for t in txs))
+        suggest: QAction = menu.addAction(
+            self.tr("Sugerir categoría con IA"), lambda: self.suggest_with_ai(rows))
+        suggest.setEnabled(
+            not self._ai_runner.busy and self._ai_available()
+            and any(t.category_id is None and t.category_source == "none" for t in txs))
+        menu.addSeparator()
         rule: QAction = menu.addAction(self.tr("Crear regla a partir de este movimiento…"),
                                        lambda: self.create_rule(rows[0]))
         raw: QAction = menu.addAction(self.tr("Ver fila original del banco"),
@@ -773,6 +847,69 @@ class TransactionsPage(QWidget):
         dlg = CategoryDialog([c for c in self.model.categories if not c.archived], len(rows), self)
         if dlg.exec() == QDialog.Accepted:
             self.model.set_category(self._selected_ids(rows), dlg.category_id())
+
+    # ------------------------------------------------------------------- IA
+    def _ai_available(self) -> bool:
+        with open_db(self._db_path) as conn:
+            return ai_config.make_provider(conn) is not None
+
+    def _update_ai_visibility(self) -> None:
+        """El botón «Sugerir categorías con IA» solo se ve con la IA activada en Ajustes."""
+        with open_db(self._db_path) as conn:
+            enabled = ai_config.is_enabled(conn)
+        self.ai_suggest_button.setVisible(enabled)
+
+    def _set_ai_status(self, text: str, kind: str = "") -> None:
+        self.ai_status_label.setText(text)
+        self.ai_status_label.setVisible(bool(text))
+        messages.set_message_style(self.ai_status_label, kind)
+
+    def validate_ai_categories(self, rows: Sequence[int]) -> None:
+        """Da por buenas las categorías de la IA de las filas indicadas (las demás no cambian)."""
+        ids = [t.id for t in (self.model.transaction_at(r) for r in rows)
+               if t.category_source == "ai"]
+        if ids:
+            self.model.accept_ai(ids)
+
+    def suggest_with_ai(self, rows: Sequence[int] | None = None) -> None:
+        """Pide a la IA la categoría de los movimientos sin categoría: los de `rows` o, sin ellas,
+        todos los del filtro actual. Se ejecuta en segundo plano."""
+        if self._ai_runner.busy:
+            return
+        with open_db(self._db_path) as conn:
+            provider = ai_config.make_provider(conn)
+        if provider is None:
+            self._set_ai_status(self.tr("La IA no está configurada: falta activarla o el token."),
+                                "error")
+            return
+        ids = self.model.uncategorized_ids(
+            None if rows is None else self._selected_ids(rows))
+        if not ids:
+            self._set_ai_status(self.tr("No hay movimientos sin categoría que consultar."))
+            return
+        self.ai_suggest_button.setEnabled(False)
+        self._set_ai_status(self.tr("Consultando a la IA…"))
+        db_path = self._db_path
+
+        def job() -> categorize.SuggestResult:
+            with open_db(db_path) as conn:  # la conexión se abre en el hilo de trabajo
+                return categorize.suggest_categories(conn, tx_ids=ids, provider=provider)
+
+        self._ai_runner.run(job, self._ai_done, self._ai_failed, background=True)
+
+    def _ai_done(self, result: categorize.SuggestResult) -> None:
+        self.ai_suggest_button.setEnabled(True)
+        if result.error:
+            self._set_ai_status(result.error, "error")
+        else:
+            self._set_ai_status(
+                self.tr("La IA ha propuesto la categoría de %n movimiento(s)", "", result.assigned),
+                "success")
+        self.reload()
+
+    def _ai_failed(self, exc: Exception) -> None:
+        self.ai_suggest_button.setEnabled(True)
+        self._set_ai_status(str(exc) or repr(exc), "error")
 
     def edit_tags(self, rows: Sequence[int]) -> None:
         """Diálogo de selección múltiple. Una fila: edita sus etiquetas; varias: añade o sustituye."""

@@ -654,3 +654,204 @@ def test_colors_follow_theme_changes(qtbot, page):
             assert color.name().upper() == theme.income.upper()
     finally:
         apply_theme(app, "light")
+
+
+# ------------------------------------------------------- categorías propuestas por la IA
+class FakeProvider:
+    name = "fake"
+
+    def complete(self, system, user):  # nunca debería llamarse: suggest_categories va sustituido
+        raise AssertionError("sin red")
+
+
+@pytest.fixture
+def ai_rows(page, conn, data):
+    """«Cine» y «luz» con categoría propuesta por la IA; el resto, sin tocar."""
+    from afm.db.transactions import set_ai_categories
+
+    ids, cats, _ = data
+    assert set_ai_categories(conn, {ids["cine"]: cats["Ocio"], ids["luz"]: cats["Suministros"]}) == 2
+    page.model.reload_reference()
+    page.reload()
+    return ids, cats
+
+
+def enable_ai(monkeypatch, conn):
+    from afm.ai import config as ai_config
+
+    monkeypatch.setattr(ai_config, "make_provider", lambda _c: FakeProvider())
+    ai_config.set_enabled(conn, True)
+
+
+def test_ai_row_has_icon_and_tooltip(page, ai_rows):
+    ids, _cats = ai_rows
+    ai = idx(page, ids["cine"], COL_CATEGORY)
+    manual = idx(page, ids["nomina"], COL_CATEGORY)
+    assert ai.data() == "Ocio"
+    assert not ai.data(Qt.DecorationRole).isNull()
+    assert "Categoría sugerida por la IA; pendiente de validar" in ai.data(Qt.ToolTipRole)
+    assert "pendiente de validar" not in manual.data(Qt.ToolTipRole)
+    # no es el simple punto de color de la categoría
+    from afm.ui.icons import color_dot_icon
+    dot = color_dot_icon(page.model.category_by_id[ai.data(TX_ROLE).category_id].color)
+    assert ai.data(Qt.DecorationRole).pixmap(16, 16).toImage() != dot.pixmap(16, 16).toImage()
+
+
+def test_ai_icon_follows_theme(page, ai_rows):
+    from PySide6.QtWidgets import QApplication
+
+    from afm.ui.theme import apply_theme
+
+    ids, _cats = ai_rows
+    ai = idx(page, ids["cine"], COL_CATEGORY)
+    app = QApplication.instance()
+    try:
+        before = ai.data(Qt.DecorationRole).pixmap(16, 16).toImage()
+        apply_theme(app, "dark")
+        assert ai.data(Qt.DecorationRole).pixmap(16, 16).toImage() != before
+    finally:
+        apply_theme(app, "light")
+
+
+def test_pending_review_filter_and_counter(page, conn, ai_rows):
+    _ids, _cats = ai_rows
+    assert page.pending_review_check.text() == "Pendientes de revisar (2)"
+    page.pending_review_check.setChecked(True)
+    assert sorted(concepts(page)) == ["Cine Yelmo", "Recibo luz Iberdrola"]
+    assert page.current_filter().pending_review
+    page.pending_review_check.setChecked(False)
+    assert page.model.total == 6
+    page.show_filtered(pending_review=True)
+    assert page.pending_review_check.isChecked() and page.model.total == 2
+    page.show_filtered()
+    assert not page.pending_review_check.isChecked() and page.model.total == 6
+
+
+def test_validate_removes_ai_mark(page, conn, ai_rows):
+    ids, cats = ai_rows
+    row = page.model.row_of(ids["cine"])
+    menu = page.build_context_menu([row])
+    assert action(menu, "Validar categoría").isEnabled()
+    action(menu, "Validar categoría").trigger()
+    tx = get_transaction(conn, ids["cine"])
+    assert (tx.category_id, tx.category_source) == (cats["Ocio"], "manual")
+    assert idx(page, ids["cine"], COL_CATEGORY).data() == "Ocio"
+    assert "pendiente" not in idx(page, ids["cine"], COL_CATEGORY).data(Qt.ToolTipRole)
+    assert page.pending_review_check.text() == "Pendientes de revisar (1)"
+    # sin filas de la IA seleccionadas, la acción queda desactivada
+    assert not action(page.build_context_menu([row]), "Validar categoría").isEnabled()
+    assert not action(page.build_context_menu([page.model.row_of(ids["nomina"])]),
+                      "Validar categoría").isEnabled()
+    # varias filas: se valida solo las de la IA
+    rows = [page.model.row_of(ids[k]) for k in ("luz", "nomina")]
+    menu = page.build_context_menu(rows)
+    action(menu, "Validar categorías de la selección").trigger()
+    assert get_transaction(conn, ids["luz"]).category_source == "manual"
+    assert get_transaction(conn, ids["nomina"]).category_source == "none"
+    assert page.pending_review_check.text() == "Pendientes de revisar (0)"
+
+
+def test_editing_category_removes_ai_mark(page, conn, ai_rows, monkeypatch):
+    ids, cats = ai_rows
+    # editor en línea
+    assert page.model.setData(idx(page, ids["cine"], COL_CATEGORY), cats["Otros"])
+    tx = get_transaction(conn, ids["cine"])
+    assert (tx.category_id, tx.category_source) == (cats["Otros"], "manual")
+    # «Asignar categoría…»
+    monkeypatch.setattr(CategoryDialog, "exec", lambda self: QDialog.Accepted)
+    monkeypatch.setattr(CategoryDialog, "category_id", lambda self: cats["Ocio"])
+    page.assign_category([page.model.row_of(ids["luz"])])
+    assert get_transaction(conn, ids["luz"]).category_source == "manual"
+    assert page.pending_review_check.text() == "Pendientes de revisar (0)"
+
+
+def test_restore_original_category_removes_ai_mark(page, conn, ai_rows):
+    ids, _cats = ai_rows
+    action(page.build_context_menu([page.model.row_of(ids["cine"])]), "Categoría").trigger()
+    tx = get_transaction(conn, ids["cine"])
+    assert (tx.category_id, tx.category_source) == (None, "none")
+    assert idx(page, ids["cine"], COL_CATEGORY).data() == "Sin categoría"
+    assert idx(page, ids["cine"], COL_CATEGORY).data(Qt.DecorationRole) is None
+
+
+def test_ai_suggest_hidden_and_disabled_without_ai(page, conn, data):
+    ids, _cats, _ = data
+    assert not page.ai_suggest_button.isVisibleTo(page)
+    menu = page.build_context_menu([page.model.row_of(ids["luz"])])
+    assert not action(menu, "Sugerir categoría con IA").isEnabled()
+    page.suggest_with_ai()  # sin proveedor: error, sin red
+    assert "no está configurada" in page.ai_status_label.text()
+
+
+def test_ai_manual_suggestion_reloads_table(page, qtbot, conn, data, monkeypatch):
+    from afm.ai import categorize
+    from afm.db.transactions import set_ai_categories
+
+    ids, cats, _ = data
+    enable_ai(monkeypatch, conn)
+    page.reload()
+    assert page.ai_suggest_button.isVisibleTo(page)
+    calls = []
+
+    def fake_suggest(c, *, tx_ids=None, import_id=None, provider, batch_size=40):
+        calls.append((sorted(tx_ids), provider))
+        assigned = set_ai_categories(c, dict.fromkeys(tx_ids, cats["Otros"]))
+        return categorize.SuggestResult(len(tx_ids), assigned, 0)
+
+    monkeypatch.setattr(categorize, "suggest_categories", fake_suggest)
+    page.uncategorized_check.setChecked(True)  # el filtro actual: los 6 sin categoría
+    page.ai_suggest_button.click()
+    assert not page.ai_suggest_button.isEnabled()
+    assert page.ai_status_label.text() == "Consultando a la IA…"
+    qtbot.waitUntil(lambda: page.ai_suggest_button.isEnabled(), timeout=5000)
+    assert calls and calls[0][0] == sorted(ids.values())
+    assert isinstance(calls[0][1], FakeProvider)
+    assert page.ai_status_label.text() == "La IA ha propuesto la categoría de 6 movimiento(s)"
+    assert page.pending_review_check.text() == "Pendientes de revisar (6)"
+    assert page.model.total == 0  # ya no están «sin categoría»: la tabla se ha recargado
+    page.uncategorized_check.setChecked(False)
+    assert all(get_transaction(conn, i).category_source == "ai" for i in ids.values())
+    assert idx(page, ids["cine"], COL_CATEGORY).data() == "Otros"
+    assert not idx(page, ids["cine"], COL_CATEGORY).data(Qt.DecorationRole).isNull()
+
+
+def test_ai_suggest_from_context_menu_only_selected_uncategorized(page, qtbot, conn, ai_rows,
+                                                                  monkeypatch):
+    from afm.ai import categorize
+
+    ids, _cats = ai_rows
+    enable_ai(monkeypatch, conn)
+    seen = []
+
+    def fake_suggest(c, *, tx_ids=None, import_id=None, provider, batch_size=40):
+        seen.append(sorted(tx_ids))
+        return categorize.SuggestResult(len(tx_ids), 0, len(tx_ids))
+
+    monkeypatch.setattr(categorize, "suggest_categories", fake_suggest)
+    rows = [page.model.row_of(ids[k]) for k in ("cine", "nomina", "merca1")]  # cine ya es 'ai'
+    menu = page.build_context_menu(rows)
+    sug = action(menu, "Sugerir categoría con IA")
+    assert sug.isEnabled()
+    sug.trigger()
+    assert not action(page.build_context_menu(rows), "Sugerir categoría con IA").isEnabled()
+    qtbot.waitUntil(lambda: page.ai_suggest_button.isEnabled(), timeout=5000)
+    assert seen == [sorted([ids["nomina"], ids["merca1"]])]
+    # solo filas con categoría: la acción no está disponible
+    assert not action(page.build_context_menu([page.model.row_of(ids["cine"])]),
+                      "Sugerir categoría con IA").isEnabled()
+
+
+def test_ai_suggest_error_is_shown(page, qtbot, conn, data, monkeypatch):
+    from afm.ai import categorize
+    from afm.ai.providers import AIError
+
+    enable_ai(monkeypatch, conn)
+
+    def failing(c, **kwargs):
+        raise AIError("Token rechazado")
+
+    monkeypatch.setattr(categorize, "suggest_categories", failing)
+    page.suggest_with_ai()
+    qtbot.waitUntil(lambda: page.ai_suggest_button.isEnabled(), timeout=5000)
+    assert page.ai_status_label.text() == "Token rechazado"
+    assert current_theme().error.lower() in page.ai_status_label.styleSheet().lower()

@@ -78,6 +78,41 @@ def color_dot_icon(color: str, size: int = 12) -> QIcon:
     return QIcon(pm)
 
 
+def _dot_with_icon_pixmap(dot_color: str, icon_name: str, icon_color: str, ring_color: str,
+                          size: int) -> QPixmap:
+    dpr = 2
+    pm = QPixmap(size * dpr, size * dpr)
+    pm.fill(Qt.transparent)
+    pm.setDevicePixelRatio(dpr)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    icon(icon_name, icon_color).paint(p, QRect(0, 0, size, size))
+    d = size * 0.56
+    rect = QRectF(size - d, size - d, d, d)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(ring_color))
+    p.drawEllipse(rect.adjusted(-1.2, -1.2, 1.2, 1.2).intersected(QRectF(0, 0, size, size)))
+    p.setBrush(QColor(dot_color))
+    p.drawEllipse(rect)
+    p.end()
+    return pm
+
+
+@lru_cache(maxsize=256)
+def color_dot_with_icon(dot_color: str, icon_name: str, icon_color: str, ring_color: str,
+                        selected_icon_color: str, selected_ring_color: str,
+                        size: int = 16) -> QIcon:
+    """Icono Lucide de `icon_color` con un punto de color en la esquina inferior derecha
+    (rodeado de un anillo de `ring_color` para separarlo del trazo). En filas seleccionadas
+    (modo `Selected`) usa `selected_icon_color` y `selected_ring_color`."""
+    out = QIcon()
+    out.addPixmap(_dot_with_icon_pixmap(dot_color, icon_name, icon_color, ring_color, size),
+                  QIcon.Normal)
+    out.addPixmap(_dot_with_icon_pixmap(dot_color, icon_name, selected_icon_color,
+                                        selected_ring_color, size), QIcon.Selected)
+    return out
+
+
 @lru_cache(maxsize=32)
 def badge_icon(letter: str, color: str, size: int = 14) -> QIcon:
     """Cuadrado redondeado de color con una letra."""
