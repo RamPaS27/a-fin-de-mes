@@ -47,16 +47,26 @@ def _norm(v: Any) -> Cell:
     return v
 
 
-def _trim(rows: list[list[Any]]) -> list[list[Cell]]:
-    """Normaliza celdas, quita filas y columnas vacías y rectangulariza."""
+def _clean_rows(rows: list[list[Any]]) -> list[list[Cell]]:
+    """Normaliza celdas, quita filas vacías y rectangulariza."""
     clean = [[_norm(c) for c in r] for r in rows]
     clean = [r for r in clean if any(c is not None for c in r)]
     if not clean:
         return []
     width = max(len(r) for r in clean)
-    clean = [r + [None] * (width - len(r)) for r in clean]
-    keep = [j for j in range(width) if any(r[j] is not None for r in clean)]
-    return [[r[j] for j in keep] for r in clean]
+    return [r + [None] * (width - len(r)) for r in clean]
+
+
+def _drop_empty_columns(rows: list[list[Cell]]) -> list[list[Cell]]:
+    if not rows:
+        return []
+    keep = [j for j in range(len(rows[0])) if any(r[j] is not None for r in rows)]
+    return [[r[j] for j in keep] for r in rows]
+
+
+def _trim(rows: list[list[Any]]) -> list[list[Cell]]:
+    """Normaliza celdas, quita filas y columnas vacías y rectangulariza."""
+    return _drop_empty_columns(_clean_rows(rows))
 
 
 def _pick(names: list[str], sheet: str | int | None) -> int:
@@ -213,10 +223,19 @@ def _detect_delimiter(text: str) -> str:
 
 
 def _read_text(path: Path) -> Grid:
-    text = _decode(path.read_bytes())
+    return grid_from_text(_decode(path.read_bytes()), keep_empty_columns=False)
+
+
+def grid_from_text(text: str, *, keep_empty_columns: bool = True) -> Grid:
+    """Rejilla a partir de texto pegado (CSV o celdas de una hoja de cálculo, con tabuladores).
+
+    Con `keep_empty_columns` las columnas vacías se conservan, para que los números de
+    columna no se muevan cuando en pocas líneas una columna no tiene datos."""
+    text = text.lstrip("\ufeff").rstrip("\r\n")
     delim = _detect_delimiter(text)
     rows = list(csv.reader(io.StringIO(text), delimiter=delim))
-    return Grid(_trim(rows), "", [])
+    clean = _clean_rows(rows)
+    return Grid(clean if keep_empty_columns else _drop_empty_columns(clean), "", [])
 
 
 def read_grid(path: str | Path, sheet: str | int | None = None) -> Grid:

@@ -10,7 +10,7 @@ from afm.importing.parsing import (
     parse_amount,
     parse_date,
 )
-from afm.importing.readers import detect_kind, read_grid
+from afm.importing.readers import detect_kind, grid_from_text, read_grid
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bancos"
 
@@ -174,3 +174,19 @@ def _fixtures():
 def test_real_bank_files_are_readable(path):
     g = read_grid(path)
     assert g.rows
+
+
+@pytest.mark.parametrize("sep", [";", ",", "\t"])
+def test_grid_from_text_keeps_empty_middle_column(sep):
+    dec = "." if sep == "," else ","
+    lines = [
+        ["01/02/2024", f"10{dec}5", "", "100"],
+        ["", "", "", ""],
+        ["02/02/2024", "3", "", "97"],
+    ]
+    text = "\ufeff" + "\n".join(sep.join(r) for r in lines) + "\n\n"
+    g = grid_from_text(text)
+    assert len(g.rows) == 2
+    assert g.rows[0] == ["01/02/2024", f"10{dec}5", None, "100"]
+    assert all(len(r) == 4 for r in g.rows)
+    assert len(grid_from_text(text, keep_empty_columns=False).rows[0]) == 3

@@ -395,3 +395,25 @@ def test_save_profile_updates_same_name_and_stores_no_header(conn):
     assert back.header_row is None and back.invert_sign is True
     with pytest.raises(ValueError):
         save_profile(conn, "  ", m, grid)
+
+
+def test_save_profile_stores_headers_and_old_profile_loads(conn):
+    from afm.importing.profiles import (
+        header_names,
+        mapping_from_profile,
+        mapping_to_json,
+        profile_headers,
+    )
+
+    grid = titled_layout()
+    proposal = propose_mapping(grid)
+    saved = save_profile(conn, "Con nombres", proposal, grid)
+    assert saved.mapping["version"] == 1
+    assert profile_headers(saved) == header_names(grid, proposal.header_row)
+    assert profile_headers(saved)[:3] == ["Fecha", "Descripción", "Importe"]
+    assert header_names(grid, None) is None
+
+    saved.mapping = mapping_to_json(proposal)  # perfil antiguo, sin "headers"
+    assert "headers" not in saved.mapping and profile_headers(saved) == []
+    saved.mapping["otra"] = 1
+    assert mapping_from_profile(saved).columns == proposal.columns
