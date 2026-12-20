@@ -272,7 +272,10 @@ class CategoriasPage(QWidget):
 
     # -------------------------------------------------------- categorías
     def _create_subcategory(self) -> None:
-        self.create_category(parent_id=self.selected_category_id())
+        sel = self._categories.get(self.selected_category_id() or 0)
+        if sel is not None and sel.parent_id in self._categories:
+            sel = self._categories[sel.parent_id]  # bajo la principal de la subcategoría elegida
+        self.create_category(parent_id=sel.id if sel else None)
 
     def create_category(self, parent_id: int | None = None) -> Category | None:
         dlg = CategoryEditDialog(list(self._categories.values()), parent_id=parent_id,

@@ -48,6 +48,7 @@ from afm.ai import config as ai_config
 from afm.db import services, transactions
 from afm.db.connection import transaction as db_transaction
 from afm.db.models import Account, Category, Tag, Transaction, TransactionFilter, TransactionTotals
+from afm.db.taxonomy import category_label
 from afm.i18n import format_date, format_money
 from afm.rules import engine
 from afm.ui import messages
@@ -394,7 +395,7 @@ class TransactionsModel(QAbstractTableModel):
             return tx.original_concept if self.show_original else tx.display_concept
         if col == COL_CATEGORY:
             cat = self.category_by_id.get(tx.category_id) if tx.category_id else None
-            return cat.name if cat else self.tr("Sin categoría")
+            return category_label(cat, self.category_by_id) if cat else self.tr("Sin categoría")
         if col == COL_TAGS:
             return ", ".join(t.name for t in tx.tags)
         if col == COL_AMOUNT:
@@ -633,6 +634,11 @@ class TransactionsPage(QWidget):
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(250)
         self._search_timer.timeout.connect(self.reload)
+        self._exact_category = False  # solo la categoría elegida, sin sus subcategorías
+        self.category_combo.setToolTip(self.tr(
+            "Al elegir una categoría principal también se muestran los movimientos de sus "
+            "subcategorías."))
+        self.category_combo.currentIndexChanged.connect(self._category_changed)
         for combo in (self.period_combo, self.month_combo, self.account_combo,
                       self.category_combo, self.tag_combo, self.kind_combo):
             combo.currentIndexChanged.connect(self._filters_changed)
@@ -680,6 +686,10 @@ class TransactionsPage(QWidget):
             combo.setCurrentIndex(max(combo.findData(value), 0))
         self._building = was
 
+    def _category_changed(self, *_args: Any) -> None:
+        if not self._building:
+            self._exact_category = False  # una elección del usuario vuelve al filtro normal
+
     def _filters_changed(self, *_args: Any) -> None:
         if self._building:
             return
@@ -703,6 +713,7 @@ class TransactionsPage(QWidget):
         return TransactionFilter(
             date_from=d_from, date_to=d_to, account_id=self.account_combo.currentData(),
             category_id=None if cat in (None, NO_CATEGORY) else cat,
+            exact_category=self._exact_category and cat not in (None, NO_CATEGORY),
             uncategorized=self.uncategorized_check.isChecked(),
             pending_review=self.pending_review_check.isChecked(),
             tag_id=self.tag_combo.currentData(), text=self.search_edit.text().strip() or None,
@@ -718,8 +729,10 @@ class TransactionsPage(QWidget):
                       uncategorized: bool = False, date_from: str | None = None,
                       date_to: str | None = None, account_id: int | None = None,
                       text: str | None = None, kind: str | None = None,
-                      pending_review: bool = False) -> None:
+                      pending_review: bool = False, exact_category: bool = False) -> None:
         """Deja solo los filtros indicados; el resto se queda en «todo».
+
+        `exact_category`: con una categoría principal, no incluye sus subcategorías.
 
         Sin fechas, todo el periodo; con `date_from` y/o `date_to` (ISO), el rango. `uncategorized`
         muestra solo los movimientos sin categoría; `pending_review`, solo los de categoría
@@ -747,6 +760,7 @@ class TransactionsPage(QWidget):
                 max(self.category_combo.findData(category_id if category_id is not None
                                                  else NO_CATEGORY), 0))
             self.tag_combo.setCurrentIndex(max(self.tag_combo.findData(tag_id), 0))
+            self._exact_category = exact_category
         finally:
             self._building = False
         self._filters_changed()

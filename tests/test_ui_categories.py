@@ -414,3 +414,57 @@ def test_page_find_similar_opens_dialog(page, conn, monkeypatch):
     assert page.find_similar("category") is None  # sin selección
     page.select_category(cat_id(conn, "Ocio"))
     assert page.find_similar("category") is opened[0]
+
+
+# ------------------------------------------------------------ subcategorías
+def test_parent_combo_offers_only_other_top_level_categories(conn):
+    rest = cat_id(conn, "Restauración")
+    ocio = cat_id(conn, "Ocio")
+    sub = services.create_category(conn, "Cafeterías", parent_id=rest)
+    cats = services.list_categories(conn)
+    dlg = CategoryEditDialog(cats, services.get_category(conn, ocio))
+    offered = [dlg.parent_combo.itemData(i) for i in range(dlg.parent_combo.count())]
+    assert sub.id not in offered and ocio not in offered and rest in offered
+    assert dlg.parent_combo.isEnabled()
+
+
+def test_parent_combo_disabled_when_category_has_children(conn):
+    rest = cat_id(conn, "Restauración")
+    services.create_category(conn, "Cafeterías", parent_id=rest)
+    dlg = CategoryEditDialog(services.list_categories(conn), services.get_category(conn, rest))
+    assert not dlg.parent_combo.isEnabled()
+    assert dlg.parent_combo.toolTip() == (
+        "Tiene subcategorías, así que no puede ser subcategoría de otra")
+    assert dlg.values()["parent_id"] is None
+
+
+def test_new_subcategory_with_a_subcategory_selected_uses_its_parent(page, conn, monkeypatch):
+    rest = cat_id(conn, "Restauración")
+    sub = services.create_category(conn, "Cafeterías", parent_id=rest)
+    page.reload()
+    page.select_category(sub.id)
+    seen = {}
+
+    def fill(dlg):
+        seen["parent"] = dlg.values()["parent_id"]
+        dlg.name_edit.setText("Terrazas")
+
+    accept_with(monkeypatch, CategoryEditDialog, fill)
+    page._create_subcategory()
+    assert seen["parent"] == rest
+    assert services.get_category_by_name(conn, "Terrazas").parent_id == rest
+
+
+def test_category_combo_orders_and_labels_subcategories(qtbot, conn):
+    from PySide6.QtWidgets import QComboBox
+
+    from afm.ui.transaction_dialogs import fill_category_combo
+    rest = cat_id(conn, "Restauración")
+    services.create_category(conn, "Cafeterías", parent_id=rest)
+    combo = QComboBox()
+    qtbot.addWidget(combo)
+    fill_category_combo(combo, services.list_categories(conn), empty_text="Todas")
+    texts = [combo.itemText(i) for i in range(combo.count())]
+    assert texts[0] == "Todas"
+    assert texts[texts.index("Restauración") + 1] == "Restauración › Cafeterías"
+    assert not combo.itemIcon(texts.index("Restauración › Cafeterías")).isNull()

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from afm.db.models import Category, Tag, Transaction
+from afm.db.taxonomy import category_label, ordered_categories
 from afm.ui.icons import color_dot_icon
 
 ID_ROLE = Qt.UserRole
@@ -39,11 +40,14 @@ def _buttons(dialog: QDialog) -> QDialogButtonBox:
 
 def fill_category_combo(combo: QComboBox, categories: list[Category], *, empty_text: str,
                         current_id: int | None = None) -> None:
-    """Rellena `combo` con «sin categoría» (dato `NO_CATEGORY`) y las categorías con su color."""
+    """Rellena `combo` con «sin categoría» (dato `NO_CATEGORY`) y las categorías con su color.
+
+    Cada principal va seguida de sus subcategorías, que se muestran como «Padre › Hija»."""
     combo.clear()
     combo.addItem(empty_text, NO_CATEGORY)
-    for c in categories:
-        combo.addItem(color_dot_icon(c.color), c.name, c.id)
+    by_id = {c.id: c for c in categories}
+    for c in ordered_categories(categories):
+        combo.addItem(color_dot_icon(c.color), category_label(c, by_id), c.id)
     idx = combo.findData(current_id if current_id is not None else NO_CATEGORY)
     combo.setCurrentIndex(max(idx, 0))
 

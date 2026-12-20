@@ -17,6 +17,7 @@ from afm.ui import messages
 from afm.ui.charts import BarGroup, ChartTheme, fold_series, nice_axis
 from afm.ui.icons import sparkline_icon
 from afm.ui.pages.analysis import AnalysisPage, TransactionsRequest
+from afm.ui.theme import current_theme
 from tests.test_analytics import Book, build
 
 TODAY = date(2026, 12, 31)
@@ -529,3 +530,58 @@ def test_nice_axis():
     assert low <= -25000 and high >= 90000 and step % 100 == 0 and low % step == 0
     assert nice_axis(0, 0)[1] > 0  # sin datos sigue siendo un eje válido
     assert nice_axis(0, 250)[2] == 100  # paso mínimo: 1 €
+
+
+# ---------------------------------------------------------- subcategorías
+@pytest.fixture
+def subs(conn, book):
+    viv = services.get_category_by_name(conn, "Vivienda")
+    alq = services.create_category(conn, "Alquiler", parent_id=viv.id)
+    conn.execute("UPDATE transactions SET category_id = ? WHERE original_concept LIKE 'ALQUILER%'",
+                 (alq.id,))
+    return viv, alq
+
+
+@pytest.fixture
+def sub_page(qtbot, db_path, subs):
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    return p
+
+
+def test_close_table_shows_indented_children(sub_page, subs):
+    page, viv, alq = sub_page, *subs
+    requests: list[TransactionsRequest] = []
+    page.view_transactions_requested.connect(requests.append)
+    t = page.category_table
+    rows = {t.item(r, 0).text(): r for r in range(t.rowCount())}
+    main = rows["Vivienda"]
+    assert t.item(main + 1, 0).text() == "    Alquiler"
+    assert t.item(main + 2, 0).text() == "    Vivienda (sin subcategoría)"
+    for r in (main + 1, main + 2):
+        assert t.item(r, 0).foreground().color().name().upper() == \
+            current_theme().text_secondary.upper()
+        assert all(t.item(r, c).text() for c in range(1, 5))
+    assert t.item(main + 1, 1).text() == format_money(60000)
+    assert t.item(main + 2, 1).text() == format_money(2500)
+    page._category_row_opened(main + 1, 0)
+    assert (requests[-1].category_id, requests[-1].exact_category) == (alq.id, False)
+    page._category_row_opened(main + 2, 0)
+    assert (requests[-1].category_id, requests[-1].exact_category) == (viv.id, True)
+    assert requests[-1].as_kwargs()["exact_category"] is True
+    page._category_row_opened(main, 0)
+    assert (requests[-1].category_id, requests[-1].exact_category) == (viv.id, False)
+
+
+def test_trend_combo_lists_subcategories_and_draws_series(sub_page, subs):
+    page, (_viv, alq) = sub_page, subs
+    combo = page.trend_category_combo
+    texts = [combo.itemText(i) for i in range(combo.count())]
+    i = texts.index("Vivienda")
+    assert texts[i + 1].strip() == "Vivienda › Alquiler" and texts[i + 1].startswith(" ")
+    combo.setCurrentIndex(combo.findData(alq.id))
+    assert combo.currentData() == alq.id
+    sets = bar_sets(page.trend_panel)
+    assert [b.label() for b in sets] == ["Vivienda › Alquiler"]
+    assert sum(sets[0].at(i) for i in range(sets[0].count())) > 0

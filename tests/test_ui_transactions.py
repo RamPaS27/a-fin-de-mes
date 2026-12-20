@@ -855,3 +855,30 @@ def test_ai_suggest_error_is_shown(page, qtbot, conn, data, monkeypatch):
     qtbot.waitUntil(lambda: page.ai_suggest_button.isEnabled(), timeout=5000)
     assert page.ai_status_label.text() == "Token rechazado"
     assert current_theme().error.lower() in page.ai_status_label.styleSheet().lower()
+
+
+# ---------------------------------------------------------- subcategorías
+def test_filter_by_main_category_includes_subcategories(page, conn, data):
+    ids, _cats, _ = data
+    main = services.create_category(conn, "Comida")
+    sub = services.create_category(conn, "Súper", parent_id=main.id)
+    conn.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (sub.id, ids["merca1"]))
+    conn.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (main.id, ids["merca2"]))
+    page.show_filtered(category_id=main.id)
+    assert page.model.rowCount() == 2
+    assert page.model.index(page.model.row_of(ids["merca1"]), COL_CATEGORY).data() == "Comida › Súper"
+    assert page.model.index(page.model.row_of(ids["merca2"]), COL_CATEGORY).data() == "Comida"
+    dot = page.model.index(page.model.row_of(ids["merca1"]), COL_CATEGORY).data(Qt.DecorationRole)
+    assert dot is not None
+    texts = [page.category_combo.itemText(i) for i in range(page.category_combo.count())]
+    assert texts[texts.index("Comida") + 1] == "Comida › Súper"
+    assert page.category_combo.toolTip()
+    page.show_filtered(category_id=main.id, exact_category=True)
+    assert page.model.rowCount() == 1
+    page.show_filtered(category_id=sub.id)
+    assert page.model.rowCount() == 1
+    # elegir a mano otra categoría desactiva el modo exacto
+    page.show_filtered(category_id=main.id, exact_category=True)
+    page.category_combo.setCurrentIndex(page.category_combo.findData(sub.id))
+    page.category_combo.setCurrentIndex(page.category_combo.findData(main.id))
+    assert page.model.rowCount() == 2

@@ -96,6 +96,7 @@ from afm.ui.charts import (
 )
 from afm.ui.dbaccess import open_db
 from afm.ui.icons import color_dot_icon, icon, sparkline_icon
+from afm.ui.theme import current_theme
 from afm.ui.widgets.buttons import make_button, page_header
 
 ALL_CATEGORIES = "all"  # dato del selector de categoría de «Tendencias»
@@ -105,6 +106,7 @@ DEFAULT_RANGE = 12
 SPIKE_ARROWS = {1: "▲", -1: "▼", 0: "＝"}
 RECENT_MONTHS = 3  # ventana «reciente» de las tendencias por categoría
 SPARK_SIZE = QSize(72, 18)
+EXACT_ROLE = Qt.UserRole + 1  # fila «(sin subcategoría)»: solo lo asignado a la principal
 SUMMARY_LIMIT = 3  # categorías que se nombran en «Gastas más/menos en»
 
 
@@ -120,12 +122,14 @@ class TransactionsRequest:
     text: str | None = None
     account_id: int | None = None
     kind: str | None = "expense"
+    exact_category: bool = False  # True: solo la categoría, sin sus subcategorías
 
     def as_kwargs(self) -> dict[str, Any]:
         """Argumentos para `TransactionsPage.show_filtered`."""
         return {"category_id": self.category_id, "uncategorized": self.uncategorized,
                 "date_from": self.date_from, "date_to": self.date_to, "text": self.text,
-                "account_id": self.account_id, "kind": self.kind}
+                "account_id": self.account_id, "kind": self.kind,
+                "exact_category": self.exact_category}
 
 
 # ------------------------------------------------------------------ formatos
@@ -428,7 +432,7 @@ class AnalysisPage(QWidget):
         return hasta, False
 
     def _request(self, *, key: int | str | None = None, month: str | None = None,
-                 text: str | None = None) -> TransactionsRequest:
+                 text: str | None = None, exact: bool = False) -> TransactionsRequest:
         """Petición de Movimientos para una categoría (id, «sin categoría» o None) y un mes
         (``YYYY-MM``; None = el rango completo)."""
         if month:
@@ -438,7 +442,7 @@ class AnalysisPage(QWidget):
         accounts = self.selected_accounts()
         return TransactionsRequest(
             first, last, category_id=key if isinstance(key, int) else None,
-            uncategorized=key == UNCATEGORIZED, text=text,
+            uncategorized=key == UNCATEGORIZED, text=text, exact_category=exact,
             account_id=accounts[0] if accounts and len(accounts) == 1 else None)
 
     def _emit(self, request: TransactionsRequest) -> None:
@@ -731,24 +735,43 @@ class AnalysisPage(QWidget):
 
         table = self.category_table
         table.setRowCount(0)
-        for c in report.categories:
+        avgs = baselines.average_cents
+
+        def add_row(c: Any, avg: int | None, *, child: bool = False,
+                    exact: bool = False) -> None:
             row = table.rowCount()
             table.insertRow(row)
-            table.setItem(row, 0, _item(c.name, icon=color_dot_icon(c.color), data=c.category_id))
-            table.setItem(row, 1, _item(format_money(c.amount_cents), right=True))
-            table.setItem(row, 2, _item(format_percent(c.share), right=True))
-            if baselines.months:
-                avg = baselines.average_cents.get(c.category_id, 0)
+            muted = current_theme().text_secondary if child else None
+            name = ("    " + c.name) if child else c.name
+            name_item = _item(name, icon=color_dot_icon(c.color), data=c.category_id,
+                              color=muted)
+            name_item.setData(EXACT_ROLE, exact)
+            table.setItem(row, 0, name_item)
+            table.setItem(row, 1, _item(format_money(c.amount_cents), right=True, color=muted))
+            table.setItem(row, 2, _item(format_percent(c.share), right=True, color=muted))
+            if baselines.months and avg is not None:
                 diff = c.amount_cents - avg
                 direction = sign_of(diff)
                 color = (theme.text_secondary if direction == 0
                          else theme.bad if direction > 0 else theme.good)
-                table.setItem(row, 3, _item(format_money(avg), right=True))
+                table.setItem(row, 3, _item(format_money(avg), right=True, color=muted))
                 table.setItem(row, 4, _item(
                     f"{SPIKE_ARROWS[direction]} {signed_money(diff)}", right=True, color=color))
             else:
-                table.setItem(row, 3, _item("—", right=True))
-                table.setItem(row, 4, _item("—", right=True))
+                table.setItem(row, 3, _item("—", right=True, color=muted))
+                table.setItem(row, 4, _item("—", right=True, color=muted))
+
+        for c in report.categories:
+            add_row(c, avgs.get(c.category_id, 0))
+            for ch in c.children:
+                # La fila «(sin subcategoría)» lleva el id de la principal: su media es la de la
+                # principal menos la de sus subcategorías.
+                direct = ch.category_id == c.category_id
+                avg = (avgs.get(c.category_id, 0)
+                       - sum(avgs.get(o.category_id, 0) for o in c.children
+                             if o.category_id != c.category_id)
+                       if direct else avgs.get(ch.category_id, 0))
+                add_row(ch, avg, child=True, exact=direct)
         table.setToolTip(self.tr("Total del mes: {}").format(format_money(total)))
 
         lst = self.anomalies_list
@@ -784,9 +807,10 @@ class AnalysisPage(QWidget):
                                  month=self._month_key()))
 
     def _category_row_opened(self, row: int, _col: int) -> None:
-        cid = self.category_table.item(row, 0).data(Qt.UserRole)
+        item = self.category_table.item(row, 0)
+        cid = item.data(Qt.UserRole)
         self._emit(self._request(key=cid if cid is not None else UNCATEGORIZED,
-                                 month=self._month_key()))
+                                 month=self._month_key(), exact=bool(item.data(EXACT_ROLE))))
 
     def _anomaly_opened(self, item: QListWidgetItem) -> None:
         key = item.data(Qt.UserRole)
@@ -823,10 +847,16 @@ class AnalysisPage(QWidget):
         combo.blockSignals(True)
         combo.clear()
         combo.addItem(self.tr("Todas las categorías (apiladas)"), ALL_CATEGORIES)
+        subs = self._trends.subcategories if self._trends else []
         for s in series.series:
             if s.total_cents > 0:
                 combo.addItem(color_dot_icon(s.color), s.label,
                               s.key if s.key is not None else UNCATEGORIZED)
+                prefix = s.label + " › "
+                for sub in subs:
+                    if sub.category_id is not None and sub.name.startswith(prefix):
+                        combo.addItem(color_dot_icon(sub.color), "    " + sub.name,
+                                      sub.category_id)
         combo.setCurrentIndex(max(combo.findData(previous), 0))
         combo.blockSignals(False)
         self._draw_trend()
@@ -991,7 +1021,16 @@ class AnalysisPage(QWidget):
                 self.trend_panel, self._theme, months, fold_series(groups),
                 title=self.tr("Gasto mensual por categoría"), on_click=self._bar_clicked)
         else:
-            group = next((g for g in groups if g.key == chosen), groups[0])
+            group = next((g for g in groups if g.key == chosen), None)
+            if group is None:
+                sub = next((c for c in (self._trends.subcategories if self._trends else [])
+                            if c.category_id == chosen), None)
+                if sub is None:
+                    group = groups[0]
+                else:  # la serie de la subcategoría va por los meses de las tendencias
+                    by_month = dict(zip(self._trends.months, sub.values_cents, strict=False))
+                    group = BarGroup(sub.category_id, sub.name, sub.color,
+                                     [by_month.get(m, 0) for m in months])
             build_category_columns(self.trend_panel, self._theme, months, group,
                                    on_click=self._bar_clicked,
                                    trend=_line_of(group.values_cents))

@@ -25,6 +25,7 @@ from afm.db import services, transactions
 from afm.db.connection import fold
 from afm.db.connection import transaction as db_transaction
 from afm.db.models import NATURES, Category, Rule, Tag
+from afm.db.taxonomy import ordered_categories
 from afm.i18n import format_date, format_money, tr
 from afm.rules import engine
 from afm.ui import messages
@@ -84,13 +85,21 @@ class CategoryEditDialog(QDialog):
         self.name_edit = QLineEdit(category.name if category else "")
         self.parent_combo = QComboBox()
         self.parent_combo.addItem(self.tr("(ninguna)"), NO_PARENT)
-        for c in categories:
+        has_children = category is not None and any(c.parent_id == category.id for c in categories)
+        for c in ordered_categories(list(categories)):
+            if c.parent_id is not None:  # solo las principales pueden ser padre
+                continue
             if category is not None and c.id == category.id or c.id in excluded_parent_ids:
                 continue
             self.parent_combo.addItem(color_dot_icon(c.color), c.name, c.id)
         wanted = category.parent_id if category else parent_id
         self.parent_combo.setCurrentIndex(
             max(self.parent_combo.findData(wanted if wanted is not None else NO_PARENT), 0))
+        if has_children:
+            self.parent_combo.setCurrentIndex(0)
+            self.parent_combo.setEnabled(False)
+            self.parent_combo.setToolTip(self.tr(
+                "Tiene subcategorías, así que no puede ser subcategoría de otra"))
         self.nature_combo = QComboBox()
         for nature in NATURES:
             self.nature_combo.addItem(nature_label(nature), nature)
