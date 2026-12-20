@@ -4,7 +4,10 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from afm.db.splits import Split
 
 NATURES = ("necesario", "prescindible", "ingreso", "transferencia", "sin_clasificar")
 
@@ -144,6 +147,8 @@ class Transaction:
     notes_source: str = "none"
     notes_rule_id: int | None = None
     tags: list[TagRef] = field(default_factory=list)
+    # Partes de la división virtual (vacía si no está dividido); ver `afm.db.splits`.
+    splits: list[Split] = field(default_factory=list)
 
     @classmethod
     def from_row(cls, r: sqlite3.Row) -> Transaction:

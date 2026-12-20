@@ -49,14 +49,20 @@ def spend_by_category(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike
 
     Los movimientos sin categoría forman la fila «Sin categoría». El desglose por subcategoría
     de cada principal va en `children`; `share` de todas las filas es sobre el gasto total del
-    rango.
+    rango. Un movimiento dividido reparte su gasto entre las categorías de sus partes y su resto;
+    `n_transactions` cuenta los movimientos distintos con gasto en la fila.
     """
     rows = query(
         conn, "c.id AS cid, c.name AS name, c.color AS color, c.nature AS nature, "
         "p.id AS pid, p.name AS pname, p.color AS pcolor, p.nature AS pnature, "
-        "SUM(-t.amount_cents) AS total, COUNT(*) AS n",
+        "SUM(-t.amount_cents) AS total, COUNT(DISTINCT t.id) AS n",
         desde, hasta, cuentas, where=_EXPENSE, tail="GROUP BY c.id")
     grand = sum(r["total"] for r in rows)
+    # Movimientos distintos por principal (uno dividido entre dos subcategorías cuenta una vez).
+    main_counts: dict[int | None, int] = {
+        r["mid"]: r["n"] for r in query(
+            conn, "COALESCE(p.id, c.id) AS mid, COUNT(DISTINCT t.id) AS n",
+            desde, hasta, cuentas, where=_EXPENSE, tail="GROUP BY COALESCE(p.id, c.id)")}
 
     def share(total: int) -> float:
         return total / grand if grand else 0.0
@@ -75,7 +81,7 @@ def spend_by_category(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike
         else:
             name, color, nature = direct[0]["name"], direct[0]["color"], direct[0]["nature"]
         total = sum(r["total"] for r in members)
-        n = sum(r["n"] for r in members)
+        n = main_counts.get(main_id, 0)
         children: list[CategorySpend] = []
         if subs:
             children = [
@@ -243,7 +249,8 @@ def top_concepts(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike, n: 
     """Los `n` conceptos con más gasto, agrupados por concepto mostrado (sin distinguir
     mayúsculas ni tildes)."""
     rows = query(
-        conn, "MIN(TRIM(t.display_concept)) AS concept, SUM(-t.amount_cents) AS total, COUNT(*) AS n",
+        conn, "MIN(TRIM(t.display_concept)) AS concept, SUM(-t.amount_cents) AS total, "
+        "COUNT(DISTINCT t.id) AS n",
         desde, hasta, cuentas, where=_EXPENSE,
         tail="GROUP BY fold(TRIM(t.display_concept)) "
              f"ORDER BY total DESC, concept LIMIT {max(int(n), 0)}")

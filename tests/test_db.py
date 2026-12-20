@@ -6,13 +6,24 @@ from afm.db import backup, paths, services, taxonomy
 from afm.db.connection import connect
 from afm.db.migrations import APPLICATION_ID, LATEST_VERSION, MIGRATIONS
 from afm.db.models import Category, NewTransaction, TransactionFilter
+from afm.db.splits import (
+    NewSplit,
+    get_splits,
+    get_splits_many,
+    remainder_cents,
+    set_splits,
+    split_lines,
+)
 from afm.db.transactions import (
     accept_ai_categories,
     count_pending_review,
     count_transactions,
+    delete_transaction,
     get_transaction,
+    get_transactions,
     insert_transaction,
     insert_transactions,
+    list_ai_candidates,
     list_transactions,
     set_ai_categories,
     set_category_many,
@@ -288,7 +299,7 @@ def test_import_older_version_gets_migrated(tmp_path):
     target = tmp_path / "t" / "afm.sqlite"
     backup.import_database(old, target)  # migra con una conexión sin foreign_keys
     c2 = connect(target)
-    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 5
+    assert c2.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 6
     assert [t.name for t in get_transaction(c2, 1).tags] == ["viaje"]
     assert c2.execute("PRAGMA foreign_key_check").fetchall() == []
     c2.close()
@@ -546,3 +557,287 @@ def test_merge_and_delete_keep_two_levels(conn):
     for cat in services.list_categories(conn, include_archived=True):
         parent = services.get_category(conn, cat.parent_id) if cat.parent_id else None
         assert parent is None or parent.parent_id is None
+
+
+# ------------------------------------------------------------- divisiones
+def _ledger(conn, tx_id):
+    return [tuple(r) for r in conn.execute(
+        "SELECT part_kind, amount_cents, category_id, notes FROM v_ledger WHERE id = ? "
+        "ORDER BY part_kind = 'remainder', split_id", (tx_id,))]
+
+
+def test_set_splits_validation(conn):
+    acc, imp = _setup(conn)
+    gasto = insert_transaction(conn, _tx(acc, imp, "g", cents=-10000))
+    ingreso = insert_transaction(conn, _tx(acc, imp, "i", cents=5000))
+    cero = insert_transaction(conn, _tx(acc, imp, "z", cents=0))
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    with pytest.raises(ValueError, match="0"):
+        set_splits(conn, gasto, [NewSplit(0, ocio)])
+    with pytest.raises(ValueError, match="signo"):
+        set_splits(conn, gasto, [NewSplit(-1000, ocio), NewSplit(500, ocio)])
+    with pytest.raises(ValueError, match="signo"):
+        set_splits(conn, ingreso, [NewSplit(-100, ocio)])
+    with pytest.raises(ValueError, match="supera"):
+        set_splits(conn, gasto, [NewSplit(-6000, ocio), NewSplit(-4001, None)])
+    with pytest.raises(ValueError):
+        set_splits(conn, cero, [NewSplit(-1, ocio)])
+    with pytest.raises(ValueError, match="no existe"):
+        set_splits(conn, 999, [NewSplit(-1, ocio)])
+    with pytest.raises(TypeError):
+        set_splits(conn, gasto, [NewSplit(-12.5, ocio)])
+    with pytest.raises(TypeError):
+        set_splits(conn, gasto, [NewSplit(True, ocio)])
+    with pytest.raises(TypeError):
+        remainder_cents(-100.0, [])
+    assert get_splits(conn, gasto) == []  # nada se guardó
+
+    saved = set_splits(conn, gasto, [NewSplit(-6000, ocio, "  cena "), NewSplit(-4000, None, " ")])
+    assert [(s.position, s.amount_cents, s.category_id, s.notes) for s in saved] == [
+        (0, -6000, ocio, "cena"), (1, -4000, None, None)]
+    assert remainder_cents(-10000, saved) == 0
+    # sustituir y quitar
+    set_splits(conn, gasto, [NewSplit(-2500, ocio)])
+    assert [s.amount_cents for s in get_splits(conn, gasto)] == [-2500]
+    assert remainder_cents(-10000, get_splits(conn, gasto)) == -7500
+    # atómica: si falla la inserción (categoría inexistente) se conservan las partes previas
+    with pytest.raises(sqlite3.IntegrityError):
+        set_splits(conn, gasto, [NewSplit(-100, ocio), NewSplit(-100, 9999)])
+    assert [s.amount_cents for s in get_splits(conn, gasto)] == [-2500]
+    set_splits(conn, gasto, [])
+    assert get_splits(conn, gasto) == [] and get_splits_many(conn, [gasto, ingreso]) == {}
+    set_splits(conn, cero, [])  # quitar la división siempre se puede
+
+
+def test_transactions_carry_splits(conn):
+    acc, imp = _setup(conn)
+    a = insert_transaction(conn, _tx(acc, imp, "a", cents=-3000))
+    b = insert_transaction(conn, _tx(acc, imp, "b", cents=-1000))
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    set_splits(conn, a, [NewSplit(-1000, ocio), NewSplit(-500, None, "x")])
+    assert [s.amount_cents for s in get_transaction(conn, a).splits] == [-1000, -500]
+    assert get_transaction(conn, b).splits == []
+    by_id = {t.id: t for t in list_transactions(conn)}
+    assert len(by_id[a].splits) == 2 and by_id[b].splits == []
+    assert [len(t.splits) for t in get_transactions(conn, [b, a])] == [2, 0]  # por id
+    many = get_splits_many(conn, [a, b])
+    assert list(many) == [a] and many[a][1].notes == "x"
+    lines = split_lines(-3000, None, many[a])
+    assert [(x.kind, x.amount_cents) for x in lines] == [
+        ("part", -1000), ("part", -500), ("remainder", -1500)]
+    assert split_lines(-1000, None, []) == []
+
+
+def test_ledger_lines_and_remainder(conn):
+    acc, imp = _setup(conn)
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    super_ = services.get_category_by_name(conn, "Supermercado").id
+    entero = insert_transaction(conn, _tx(acc, imp, "e", cents=-800))
+    con_resto = insert_transaction(conn, _tx(acc, imp, "r", cents=-10000))
+    sin_resto = insert_transaction(conn, _tx(acc, imp, "s", cents=-5000))
+    update_transaction(conn, entero, category_id=ocio, notes="del movimiento")
+    update_transaction(conn, con_resto, category_id=super_, notes="nota mov")
+    set_splits(conn, con_resto, [NewSplit(-3000, ocio, "cine"), NewSplit(-2000, None)])
+    set_splits(conn, sin_resto, [NewSplit(-5000, ocio)])
+
+    assert _ledger(conn, entero) == [("whole", -800, ocio, "del movimiento")]
+    assert _ledger(conn, con_resto) == [
+        ("part", -3000, ocio, "cine"), ("part", -2000, None, "nota mov"),
+        ("remainder", -5000, super_, "nota mov")]
+    assert _ledger(conn, sin_resto) == [("part", -5000, ocio, None)]  # resto 0: sin línea
+    row = conn.execute("SELECT * FROM v_ledger WHERE id = ? AND part_kind = 'remainder'",
+                       (con_resto,)).fetchone()
+    assert row["split_id"] is None and row["account_id"] == acc.id and row["import_id"] == imp.id
+    assert (row["op_date"], row["display_concept"], row["original_concept"]) == (
+        "2026-01-10", "COMPRA MERCADONA", "COMPRA MERCADONA")
+    assert set(row.keys()) == {"id", "split_id", "part_kind", "account_id", "import_id", "op_date",
+                               "value_date", "amount_cents", "category_id", "display_concept",
+                               "original_concept", "notes"}
+    # la suma de las líneas siempre es la de los movimientos
+    assert conn.execute("SELECT SUM(amount_cents) FROM v_ledger").fetchone()[0] == \
+        conn.execute("SELECT SUM(amount_cents) FROM transactions").fetchone()[0]
+    # la categoría del resto sigue a la del movimiento
+    update_transaction(conn, con_resto, category_id=None)
+    assert _ledger(conn, con_resto)[-1] == ("remainder", -5000, None, "nota mov")
+
+
+def test_filter_and_totals_with_splits(conn):
+    acc, imp = _setup(conn)
+    ocio = services.get_category_by_name(conn, "Ocio")
+    super_ = services.get_category_by_name(conn, "Supermercado")
+    cine = services.create_category(conn, "Cine", parent_id=ocio.id)
+    a = insert_transaction(conn, _tx(acc, imp, "a", cents=-10000))  # súper con partes
+    b = insert_transaction(conn, _tx(acc, imp, "b", cents=-700))  # ocio entero
+    c = insert_transaction(conn, _tx(acc, imp, "c", cents=-300))  # sin categoría
+    d = insert_transaction(conn, _tx(acc, imp, "d", cents=20000))  # ingreso con una parte de ocio
+    update_transaction(conn, a, category_id=super_.id)
+    update_transaction(conn, b, category_id=ocio.id)
+    set_splits(conn, a, [NewSplit(-2500, cine.id), NewSplit(-1000, ocio.id), NewSplit(-500, None)])
+    set_splits(conn, d, [NewSplit(4000, ocio.id)])  # resto 16000 sin categoría
+
+    def ids(**kw):
+        return {t.id for t in list_transactions(conn, TransactionFilter(**kw))}
+
+    def totals(**kw):
+        t = transaction_totals(conn, TransactionFilter(**kw))
+        return t.count, t.income_cents, t.expense_cents
+
+    assert ids(category_id=ocio.id) == {a, b, d}
+    assert totals(category_id=ocio.id) == (3, 4000, -2500 - 1000 - 700)
+    assert sum_amount_cents(conn, TransactionFilter(category_id=ocio.id)) == 4000 - 4200
+    assert ids(category_id=ocio.id, exact_category=True) == {a, b, d}
+    assert totals(category_id=ocio.id, exact_category=True) == (3, 4000, -1700)
+    assert ids(category_id=cine.id) == {a}
+    assert totals(category_id=cine.id) == (1, 0, -2500)
+    assert ids(category_id=super_.id) == {a}
+    assert totals(category_id=super_.id) == (1, 0, -6000)  # solo el resto
+    assert ids(uncategorized=True) == {a, c, d}
+    assert totals(uncategorized=True) == (3, 16000, -800)
+    assert count_transactions(conn, TransactionFilter(uncategorized=True)) == 3
+    assert totals(category_id=ocio.id, kind="expense") == (2, 0, -4200)
+    # sin filtro de categoría no cambia nada: movimientos enteros
+    assert totals() == (4, 20000, -11000)
+    assert sum_amount_cents(conn) == 9000
+    assert totals(kind="expense") == (3, 0, -11000)
+    # quitar la división deja el movimiento entero en su categoría
+    set_splits(conn, a, [])
+    assert ids(category_id=ocio.id) == {b, d} and totals(category_id=super_.id) == (1, 0, -10000)
+
+
+def test_ai_candidates_skip_fully_split(conn):
+    acc, imp = _setup(conn)
+    entero = insert_transaction(conn, _tx(acc, imp, "1", cents=-100))
+    con_resto = insert_transaction(conn, _tx(acc, imp, "2", cents=-1000))
+    sin_resto = insert_transaction(conn, _tx(acc, imp, "3", cents=-1000))
+    cero = insert_transaction(conn, _tx(acc, imp, "4", cents=0))
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    set_splits(conn, con_resto, [NewSplit(-400, ocio)])
+    set_splits(conn, sin_resto, [NewSplit(-400, ocio), NewSplit(-600, ocio)])
+    assert [t.id for t in list_ai_candidates(conn)] == [entero, con_resto, cero]
+    assert [t.id for t in list_ai_candidates(conn, tx_ids=[sin_resto, con_resto])] == [con_resto]
+    assert [t.id for t in list_ai_candidates(conn, import_id=imp.id)] == [entero, con_resto, cero]
+
+
+def test_rules_still_act_on_split_transactions(conn):
+    from afm.rules import engine
+
+    acc, imp = _setup(conn)
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    super_ = services.get_category_by_name(conn, "Supermercado").id
+    tid = insert_transaction(conn, _tx(acc, imp, "1", cents=-1000))
+    set_splits(conn, tid, [NewSplit(-400, ocio)])
+    engine.create_rule("Súper", conditions=[{"field": "original_concept", "op": "contains",
+                                             "value": "mercadona"}],
+                       actions=[{"type": "set_category", "value": super_}], conn=conn)
+    engine.recompute_all(conn=conn)
+    tx = get_transaction(conn, tid)
+    assert (tx.category_id, tx.category_source) == (super_, "rule")
+    assert [s.category_id for s in tx.splits] == [ocio]  # las partes no las tocan las reglas
+    assert _ledger(conn, tid) == [("part", -400, ocio, None), ("remainder", -600, super_, None)]
+
+
+def test_category_usage_merge_and_delete_move_splits(conn):
+    acc, imp = _setup(conn)
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    compras = services.get_category_by_name(conn, "Compras").id
+    super_ = services.get_category_by_name(conn, "Supermercado").id
+    salud = services.get_category_by_name(conn, "Salud").id
+    a = insert_transaction(conn, _tx(acc, imp, "a", cents=-1000))
+    b = insert_transaction(conn, _tx(acc, imp, "b", cents=-1000))
+    update_transaction(conn, a, category_id=ocio)
+    set_splits(conn, a, [NewSplit(-100, ocio), NewSplit(-200, ocio)])  # misma categoría dos veces
+    set_splits(conn, b, [NewSplit(-300, ocio), NewSplit(-300, salud)])
+    usage = taxonomy.category_usage(conn)
+    assert usage[ocio].transactions == 2  # cada movimiento cuenta una vez
+    assert usage[salud].transactions == 1 and usage[salud].in_use
+
+    assert taxonomy.merge_categories(conn, ocio, compras) == 2
+    assert get_transaction(conn, a).category_id == compras
+    assert [s.category_id for s in get_splits(conn, a)] == [compras, compras]
+    assert [s.category_id for s in get_splits(conn, b)] == [compras, salud]
+    assert get_transaction(conn, b).category_id is None
+
+    with pytest.raises(ValueError):  # en uso solo por una parte: hay que reasignar
+        taxonomy.delete_category(conn, salud)
+    assert taxonomy.delete_category(conn, salud, reassign_to=super_) == 1
+    assert [s.category_id for s in get_splits(conn, b)] == [compras, super_]
+    # borrar sin reasignar (servicio directo) deja la parte sin categoría
+    services.delete_category(conn, super_)
+    assert [s.category_id for s in get_splits(conn, b)] == [compras, None]
+
+
+def test_delete_import_and_transaction_cascade_splits(conn):
+    acc, imp = _setup(conn)
+    imp2 = services.create_import(conn, account_id=acc.id, filename="b.csv", file_sha256="y")
+    ocio = services.get_category_by_name(conn, "Ocio").id
+    a = insert_transaction(conn, _tx(acc, imp, "a"))
+    b = insert_transaction(conn, _tx(acc, imp2, "b"))
+    c = insert_transaction(conn, _tx(acc, imp2, "c"))
+    for tid in (a, b, c):
+        set_splits(conn, tid, [NewSplit(-250, ocio)])
+    services.delete_import(conn, imp.id)
+    assert {r[0] for r in conn.execute("SELECT transaction_id FROM transaction_splits")} == {b, c}
+    delete_transaction(conn, b)
+    assert [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_splits")] == [c]
+    assert {r[0] for r in conn.execute("SELECT DISTINCT id FROM v_ledger")} == {c}
+
+
+def _v5_database(path):
+    c = sqlite3.connect(path, isolation_level=None)
+    c.execute("PRAGMA foreign_keys = ON")
+    c.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    for i in range(5):
+        c.executescript(f"BEGIN;{MIGRATIONS[i]}PRAGMA user_version = {i + 1};COMMIT;")
+    c.executescript("""
+        INSERT INTO accounts (id, name) VALUES (1, 'Cuenta');
+        INSERT INTO imports (id, account_id, filename, file_sha256) VALUES (1, 1, 'a.csv', 'x');
+        INSERT INTO tags (id, name) VALUES (1, 'viaje');
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key, category_id, category_source, notes)
+            VALUES (1, 1, 1, '2026-01-05', -1250, 'MERCADONA', '{}', 'k1', 2, 'ai', 'n');
+        INSERT INTO transactions (id, account_id, import_id, op_date, amount_cents,
+            original_concept, raw_json, dedupe_key)
+            VALUES (2, 1, 1, '2026-01-07', 150000, 'NÓMINA', '{}', 'k2');
+        INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (1, 1);
+    """)
+    c.close()
+
+
+def test_migration_v5_to_v6_adds_splits_and_ledger(tmp_path):
+    db = tmp_path / "afm.sqlite"
+    _v5_database(db)
+    c = connect(db)
+    try:
+        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 6
+        assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+        names = {r[0] for r in c.execute("SELECT name FROM sqlite_master")}
+        assert {"transaction_splits", "idx_transaction_splits_transaction_id", "v_ledger"} <= names
+        assert [tuple(r) for r in c.execute(
+            "SELECT id, part_kind, amount_cents, category_id FROM v_ledger ORDER BY id")] == [
+            (1, "whole", -1250, 2), (2, "whole", 150000, None)]
+        tx = get_transaction(c, 1)
+        assert (tx.category_source, tx.notes, [g.name for g in tx.tags], tx.splits) == (
+            "ai", "n", ["viaje"], [])
+        set_splits(c, 1, [NewSplit(-250, 3)])
+        with pytest.raises(sqlite3.IntegrityError):  # CHECK (amount_cents <> 0)
+            c.execute("INSERT INTO transaction_splits (transaction_id, position, amount_cents) "
+                      "VALUES (1, 1, 0)")
+        services.delete_import(c, 1)
+        assert c.execute("SELECT COUNT(*) FROM transaction_splits").fetchone()[0] == 0
+    finally:
+        c.close()
+
+
+def test_restore_old_backup_gets_splits(tmp_path):
+    old = tmp_path / "old.sqlite"
+    _v5_database(old)
+    target = tmp_path / "t" / "afm.sqlite"
+    backup.import_database(old, target)
+    c = connect(target)
+    try:
+        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION
+        set_splits(c, 2, [NewSplit(50000, None)])
+        assert [s.amount_cents for s in get_transaction(c, 2).splits] == [50000]
+    finally:
+        c.close()

@@ -229,7 +229,47 @@ UPDATE categories SET parent_id = (SELECT root FROM tree WHERE tree.id = categor
 WHERE id IN (SELECT id FROM tree WHERE depth >= 3);
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5]
+# V6: división virtual de movimientos en partes. El movimiento del banco no cambia; sus partes
+# (importe, categoría y nota opcional) van en `transaction_splits` y lo que no se reparte es el
+# «resto», que no se guarda: se calcula y lleva la categoría del propio movimiento.
+# `v_ledger` da una línea por cada movimiento sin dividir ('whole'), cada parte ('part') y cada
+# resto distinto de cero ('remainder'); `id` es siempre el id del movimiento.
+# IMPORTANTE: si un paso futuro rehace `transactions` (DROP TABLE + RENAME), debe borrar antes
+# `v_ledger` (y `v_transactions`) y volver a crearlas después.
+_V6 = """
+CREATE TABLE transaction_splits (
+    id             INTEGER PRIMARY KEY,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    position       INTEGER NOT NULL,
+    amount_cents   INTEGER NOT NULL CHECK (amount_cents <> 0),
+    category_id    INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    notes          TEXT
+);
+CREATE INDEX idx_transaction_splits_transaction_id ON transaction_splits(transaction_id);
+
+CREATE VIEW v_ledger AS
+SELECT t.id, NULL AS split_id, 'whole' AS part_kind, t.account_id, t.import_id, t.op_date,
+       t.value_date, t.amount_cents, t.category_id,
+       COALESCE(t.concept, t.original_concept) AS display_concept, t.original_concept, t.notes
+FROM transactions t
+WHERE NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id)
+UNION ALL
+SELECT t.id, s.id, 'part', t.account_id, t.import_id, t.op_date, t.value_date, s.amount_cents,
+       s.category_id, COALESCE(t.concept, t.original_concept), t.original_concept,
+       COALESCE(NULLIF(s.notes, ''), t.notes)
+FROM transaction_splits s JOIN transactions t ON t.id = s.transaction_id
+UNION ALL
+SELECT t.id, NULL, 'remainder', t.account_id, t.import_id, t.op_date, t.value_date,
+       t.amount_cents - (SELECT SUM(s.amount_cents) FROM transaction_splits s
+                         WHERE s.transaction_id = t.id),
+       t.category_id, COALESCE(t.concept, t.original_concept), t.original_concept, t.notes
+FROM transactions t
+WHERE EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id)
+  AND t.amount_cents <> (SELECT SUM(s.amount_cents) FROM transaction_splits s
+                         WHERE s.transaction_id = t.id);
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5, _V6]
 LATEST_VERSION = len(MIGRATIONS)
 
 

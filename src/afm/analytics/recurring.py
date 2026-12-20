@@ -104,7 +104,9 @@ def detect_recurring(conn: sqlite3.Connection, historial_meses: int = 12,
     apariciones (los cargos del mismo día se suman en una), la mediana de sus intervalos cae en
     una periodicidad (semanal 6-8 días, mensual 26-35, trimestral 85-95, anual 350-380) y el
     coeficiente de variación del importe es menor de 0,2. Para detectar cargos anuales hacen
-    falta al menos unos 26 meses de historial. Devuelve los grupos de mayor a menor coste anual.
+    falta al menos unos 26 meses de historial. Las partes y el resto de un movimiento dividido
+    cuentan cada una en el grupo de su categoría. Devuelve los grupos de mayor a menor coste
+    anual.
     """
     today = hoy or date.today()
     start = add_months_to_date(today, -historial_meses)

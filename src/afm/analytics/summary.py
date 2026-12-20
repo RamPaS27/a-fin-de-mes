@@ -62,14 +62,15 @@ def monthly_totals(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
     """Ingresos y gastos de cada mes del rango (los meses sin movimientos salen a cero).
 
     Ingreso = importe positivo; gasto = importe negativo (en positivo). Las devoluciones
-    cuentan, pues, como ingreso. Las transferencias no cuentan.
+    cuentan, pues, como ingreso. Las transferencias no cuentan. Los movimientos divididos
+    suman sus partes y su resto (salvo las de transferencia) y cuentan una vez en `n_transactions`.
     """
     rows = query(
         conn,
         "substr(t.op_date, 1, 7) AS m, "
         "COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0) AS inc, "
         "COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0) AS exp, "
-        "COUNT(*) AS n",
+        "COUNT(DISTINCT t.id) AS n",
         desde, hasta, cuentas, tail="GROUP BY m")
     by_month = {r["m"]: MonthTotals(r["m"], r["inc"], r["exp"], r["n"]) for r in rows}
     return [by_month.get(m, MonthTotals(m, 0, 0, 0)) for m in months_between(desde, hasta)]

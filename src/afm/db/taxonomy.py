@@ -57,10 +57,13 @@ def _rewrite_tag_actions(actions: list[dict[str, Any]], old: int, new: int | Non
 
 # -------------------------------------------------------------- categorías
 def category_usage(conn: sqlite3.Connection) -> dict[int, Usage]:
-    """Uso de cada categoría (por id): movimientos con esa categoría y reglas que la asignan."""
+    """Uso de cada categoría (por id): movimientos con esa categoría (en el propio movimiento o
+    en alguna de sus partes; cada movimiento cuenta una vez) y reglas que la asignan."""
     counts = {r[0]: r[1] for r in conn.execute(
-        "SELECT category_id, COUNT(*) FROM transactions WHERE category_id IS NOT NULL "
-        "GROUP BY category_id")}
+        "SELECT category_id, COUNT(DISTINCT tx_id) FROM ("
+        "SELECT category_id, id AS tx_id FROM transactions WHERE category_id IS NOT NULL "
+        "UNION ALL SELECT category_id, transaction_id FROM transaction_splits "
+        "WHERE category_id IS NOT NULL) GROUP BY category_id")}
     rules = services.list_rules(conn)
     return {c.id: Usage(counts.get(c.id, 0), len(_rules_using_category(rules, c.id)))
             for c in services.list_categories(conn, include_archived=True)}
@@ -129,19 +132,28 @@ def _move_children_up(conn: sqlite3.Connection, category_id: int) -> None:
 
 
 def merge_categories(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
-    """Reasigna movimientos y reglas de `source_id` a `target_id` y borra la origen.
+    """Reasigna movimientos, partes de movimientos divididos y reglas de `source_id` a
+    `target_id` y borra la origen.
 
     Las hijas de la origen pasan a principales. Se conserva el origen (manual/regla) de cada
-    asignación. Devuelve cuántos movimientos se reasignaron.
+    asignación. Devuelve cuántos movimientos se reasignaron (en sí mismos o en sus partes; cada
+    uno cuenta una vez).
     """
     if source_id == target_id:
         raise ValueError("No se puede fusionar una categoría consigo misma")
     if services.get_category(conn, source_id) is None or services.get_category(conn, target_id) is None:
         raise ValueError("La categoría no existe")
     with transaction(conn):
+        # Los movimientos con la categoría o con alguna parte en ella (se tocan todos para
+        # contarlos y actualizar `updated_at`; la categoría solo cambia si era la origen).
         moved = conn.execute(
-            f"UPDATE transactions SET category_id = ?, updated_at = {_NOW} WHERE category_id = ?",
-            (target_id, source_id)).rowcount
+            "UPDATE transactions SET "
+            "category_id = CASE WHEN category_id = ?1 THEN ?2 ELSE category_id END, "
+            f"updated_at = {_NOW} WHERE category_id = ?1 OR id IN "
+            "(SELECT transaction_id FROM transaction_splits WHERE category_id = ?1)",
+            (source_id, target_id)).rowcount
+        conn.execute("UPDATE transaction_splits SET category_id = ? WHERE category_id = ?",
+                     (target_id, source_id))
         for rule in _rules_using_category(services.list_rules(conn), source_id):
             rule.actions = [{**a, "value": target_id}
                             if a.get("type") == "set_category" and a.get("value") == source_id else a

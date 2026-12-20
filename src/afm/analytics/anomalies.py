@@ -47,6 +47,9 @@ class TransactionAnomaly:
     amount_cents: int  # gasto, en positivo
     median_cents: int  # mediana de los gastos de su categoría
     ratio: float  # importe / mediana
+    # Parte del movimiento dividido que es anómala (None si no está dividido o es el resto).
+    # Un movimiento dividido se juzga por líneas: puede salir más de una vez.
+    split_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,10 +101,10 @@ def _transaction_anomalies(conn: sqlite3.Connection, year: int, month: int,
     start_y, start_m = add_months(year, month, -TRANSACTION_WINDOW_MONTHS)
     first_day, last_day = month_bounds(year, month)
     rows = query(
-        conn, "t.id AS id, t.op_date AS d, t.display_concept AS concept, -t.amount_cents AS amount, "
-        "c.id AS cid, c.name AS cname",
+        conn, "t.id AS id, t.split_id AS sid, t.op_date AS d, t.display_concept AS concept, "
+        "-t.amount_cents AS amount, c.id AS cid, c.name AS cname",
         f"{month_key(start_y, start_m)}-01", last_day, cuentas, where="t.amount_cents < 0",
-        tail="ORDER BY t.op_date, t.id")
+        tail="ORDER BY t.op_date, t.id, t.split_id")
     amounts: dict[int | None, list[int]] = defaultdict(list)
     for r in rows:
         amounts[r["cid"]].append(r["amount"])
@@ -116,7 +119,7 @@ def _transaction_anomalies(conn: sqlite3.Connection, year: int, month: int,
         if r["amount"] > MEDIAN_FACTOR * median:
             out.append(TransactionAnomaly(
                 r["id"], r["d"], r["concept"], r["cid"], r["cname"] or uncategorized_label(),
-                r["amount"], round(median), r["amount"] / median))
+                r["amount"], round(median), r["amount"] / median, r["sid"]))
     out.sort(key=lambda a: -a.ratio)
     return out
 
@@ -130,7 +133,8 @@ def detect_anomalies(conn: sqlite3.Connection, year: int, month: int,
       historial y que la categoría haya gastado algo antes.
     * Gastos individuales que superan 3 veces la mediana de los gastos de su categoría en los
       12 meses anteriores y el propio mes (mínimo 3 gastos en la categoría exacta, sin
-      agrupar las subcategorías en su principal).
+      agrupar las subcategorías en su principal). Las partes y el resto de un movimiento
+      dividido cuentan como gastos sueltos, cada uno en su categoría.
     """
     return Anomalies(_category_anomalies(conn, year, month, cuentas),
                      _transaction_anomalies(conn, year, month, cuentas))

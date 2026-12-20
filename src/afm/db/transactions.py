@@ -16,6 +16,7 @@ from afm.db.models import (
     TransactionFilter,
     TransactionTotals,
 )
+from afm.db.splits import get_splits_many
 
 
 class _Unset:
@@ -62,7 +63,22 @@ def insert_transactions(conn: sqlite3.Connection, items: Iterable[NewTransaction
     return new, dup
 
 
-def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
+def _line_condition(f: TransactionFilter) -> tuple[str, list[Any]] | None:
+    """Condición de categoría sobre las líneas de `v_ledger` (alias ``l``), o None si el filtro
+    no mira la categoría. Un movimiento coincide si alguna de sus líneas cumple la condición."""
+    if f.uncategorized:
+        return "l.category_id IS NULL", []
+    if f.category_id is None:
+        return None
+    if f.exact_category:
+        return "l.category_id = ?", [f.category_id]
+    return ("l.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)",
+            [f.category_id, f.category_id])
+
+
+def _where(f: TransactionFilter, *, skip_category: bool = False) -> tuple[str, list[Any]]:
+    """WHERE sobre `v_transactions t`. Con `skip_category` omite el filtro de categoría (para
+    quien ya lo aplica uniendo con las líneas de `v_ledger`)."""
     cl: list[str] = []
     args: list[Any] = []
     if f.date_from:
@@ -74,15 +90,10 @@ def _where(f: TransactionFilter) -> tuple[str, list[Any]]:
     if f.account_id is not None:
         cl.append("t.account_id = ?")
         args.append(f.account_id)
-    if f.uncategorized:
-        cl.append("t.category_id IS NULL")
-    elif f.category_id is not None:
-        if f.exact_category:
-            cl.append("t.category_id = ?")
-            args.append(f.category_id)
-        else:
-            cl.append("t.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)")
-            args += [f.category_id, f.category_id]
+    line = None if skip_category else _line_condition(f)
+    if line is not None:
+        cl.append(f"EXISTS (SELECT 1 FROM v_ledger l WHERE l.id = t.id AND {line[0]})")
+        args += line[1]
     if f.pending_review:
         cl.append("t.category_source = 'ai'")
     if f.kind == "income":
@@ -120,6 +131,15 @@ def _attach_tags(conn: sqlite3.Connection, txs: list[Transaction]) -> None:
             by_id[r[0]].tags.append(TagRef(r[1], r[2], r[3], r[4]))
 
 
+def _attach(conn: sqlite3.Connection, txs: list[Transaction]) -> None:
+    """Rellena las etiquetas y las partes de los movimientos (una consulta por bloque)."""
+    _attach_tags(conn, txs)
+    if txs:
+        splits = get_splits_many(conn, [t.id for t in txs])
+        for t in txs:
+            t.splits = splits.get(t.id, [])
+
+
 def list_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = None, *,
                       limit: int | None = None, offset: int = 0,
                       newest_first: bool = True) -> list[Transaction]:
@@ -131,7 +151,7 @@ def list_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = No
         sql += " LIMIT ? OFFSET ?"
         args += [limit, offset]
     txs = [Transaction.from_row(r) for r in conn.execute(sql, args)]
-    _attach_tags(conn, txs)
+    _attach(conn, txs)
     return txs
 
 
@@ -140,21 +160,40 @@ def count_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = N
     return conn.execute(f"SELECT COUNT(*) FROM v_transactions t{where}", args).fetchone()[0]
 
 
+def _amounts_source(f: TransactionFilter) -> tuple[str, str, str, list[Any]]:
+    """(FROM, columna de importe, columna de recuento, argumentos) para sumar un filtro.
+
+    Sin filtro de categoría se suman los movimientos enteros. Con él (o con `uncategorized`) se
+    suman solo las líneas de `v_ledger` que coinciden, y cada movimiento cuenta una vez.
+    """
+    line = _line_condition(f)
+    if line is None:
+        where, args = _where(f)
+        return f"v_transactions t{where}", "t.amount_cents", "COUNT(*)", args
+    where, args = _where(f, skip_category=True)
+    return (f"v_transactions t JOIN v_ledger l ON l.id = t.id AND {line[0]}{where}",
+            "l.amount_cents", "COUNT(DISTINCT t.id)", [*line[1], *args])
+
+
 def sum_amount_cents(conn: sqlite3.Connection, f: TransactionFilter | None = None) -> int:
-    where, args = _where(f or TransactionFilter())
-    return conn.execute(f"SELECT COALESCE(SUM(t.amount_cents), 0) FROM v_transactions t{where}",
-                        args).fetchone()[0]
+    """Suma de los importes de un filtro (de las líneas que coinciden si filtra por categoría)."""
+    src, amount, _count, args = _amounts_source(f or TransactionFilter())
+    return conn.execute(f"SELECT COALESCE(SUM({amount}), 0) FROM {src}", args).fetchone()[0]
 
 
 def transaction_totals(conn: sqlite3.Connection,
                        f: TransactionFilter | None = None) -> TransactionTotals:
-    """Número de movimientos y suma de ingresos y de gastos de un filtro."""
-    where, args = _where(f or TransactionFilter())
+    """Número de movimientos y suma de ingresos y de gastos de un filtro.
+
+    Si el filtro mira la categoría, los importes son solo los de las partes (o restos) que
+    coinciden; el número de movimientos cuenta cada movimiento una vez.
+    """
+    src, amount, count, args = _amounts_source(f or TransactionFilter())
     r = conn.execute(
-        "SELECT COUNT(*), "
-        "COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0), "
-        "COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN t.amount_cents END), 0) "
-        f"FROM v_transactions t{where}", args).fetchone()
+        f"SELECT {count}, "
+        f"COALESCE(SUM(CASE WHEN {amount} > 0 THEN {amount} END), 0), "
+        f"COALESCE(SUM(CASE WHEN {amount} < 0 THEN {amount} END), 0) "
+        f"FROM {src}", args).fetchone()
     return TransactionTotals(r[0], r[1], r[2])
 
 
@@ -172,7 +211,7 @@ def get_transactions(conn: sqlite3.Connection, ids: Sequence[int] | None = None)
             txs += [Transaction.from_row(r) for r in conn.execute(
                 f"SELECT * FROM v_transactions WHERE id IN ({q}) ORDER BY id", chunk)]
         txs.sort(key=lambda t: t.id)
-    _attach_tags(conn, txs)
+    _attach(conn, txs)
     return txs
 
 
@@ -180,10 +219,13 @@ def list_ai_candidates(conn: sqlite3.Connection, *, tx_ids: Iterable[int] | None
                        import_id: int | None = None) -> list[Transaction]:
     """Movimientos sin categoría y sin origen (``category_source = 'none'``), por id.
 
-    Si se dan `tx_ids` o `import_id`, solo los de ese conjunto; sin ninguno, todos. No carga
-    etiquetas.
+    Excluye los divididos sin resto (las partes lo reparten todo y la categoría del movimiento
+    no se usaría). Si se dan `tx_ids` o `import_id`, solo los de ese conjunto; sin ninguno,
+    todos. No carga etiquetas ni partes.
     """
-    base = ("SELECT * FROM v_transactions WHERE category_id IS NULL AND category_source = 'none'")
+    base = ("SELECT * FROM v_transactions v WHERE category_id IS NULL AND category_source = 'none' "
+            "AND COALESCE((SELECT SUM(s.amount_cents) FROM transaction_splits s "
+            "WHERE s.transaction_id = v.id) <> v.amount_cents, 1)")
     extra, args = "", []
     if import_id is not None:
         extra, args = " AND import_id = ?", [import_id]
@@ -206,7 +248,7 @@ def get_transaction(conn: sqlite3.Connection, tx_id: int) -> Transaction | None:
     if r is None:
         return None
     tx = Transaction.from_row(r)
-    _attach_tags(conn, [tx])
+    _attach(conn, [tx])
     return tx
 
 

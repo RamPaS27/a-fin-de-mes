@@ -28,9 +28,11 @@ from afm.analytics import (
     spend_by_category,
     top_concepts,
 )
+from afm.analytics.export import export_transactions
 from afm.db import services
 from afm.db.connection import connect
 from afm.db.models import NewTransaction
+from afm.db.splits import NewSplit, get_splits, set_splits
 from afm.db.transactions import insert_transaction
 
 HOY = date(2026, 12, 31)
@@ -597,3 +599,97 @@ def test_export_month_close_indents_subcategories(conn, sub_book, tmp_path):
     assert col[i + 4] == "Comida"
     assert ws.cell(row=i + 2, column=2).value == 30  # 3000 céntimos
     assert ws.cell(row=i + 2, column=5).value == 10  # mes anterior de «Cine»
+
+
+# ---------------------------------------------------------------- divisiones
+@pytest.fixture
+def split_book(sub_book):
+    """`sub_book` con dos movimientos divididos en diciembre de 2026.
+
+    * «HIPERMERCADO» −10000 (Comida): 3000 a Cine, 1000 a Música, 2000 a Transferencias y el
+      resto (4000) en Comida.
+    * «REGALOS» −1000 sin categoría: 1000 a Cine (resto 0).
+    """
+    conn = sub_book.conn
+    cats = {c.name: c.id for c in services.list_categories(conn)}
+    sub_book.cats = cats
+    sub_book.hiper = sub_book.add("2026-12-10", -10000, "HIPERMERCADO", "Comida")
+    set_splits(conn, sub_book.hiper, [NewSplit(-3000, cats["Cine"], "palomitas"),
+                                      NewSplit(-1000, cats["Música"]),
+                                      NewSplit(-2000, cats["Transferencias"])])
+    sub_book.regalos = sub_book.add("2026-12-11", -1000, "REGALOS")
+    set_splits(conn, sub_book.regalos, [NewSplit(-1000, cats["Cine"])])
+    return sub_book
+
+
+def test_spend_by_category_counts_splits(conn, split_book):
+    rows = {r.name: r for r in spend_by_category(conn, "2026-12-01", "2026-12-31")}
+    # Entretenimiento: 6500 de antes + 3000 + 1000 (hiper) + 1000 (regalos)
+    ocio = rows["Entretenimiento"]
+    assert (ocio.amount_cents, ocio.n_transactions) == (11500, 6)  # el hiper cuenta una vez
+    assert [(c.name, c.amount_cents, c.n_transactions) for c in ocio.children] == [
+        ("Cine", 7000, 4), ("Música", 3000, 2), ("Entretenimiento (sin subcategoría)", 1500, 1)]
+    assert (rows["Comida"].amount_cents, rows["Comida"].n_transactions) == (8000, 2)  # + el resto
+    assert rows["Sin categoría"].amount_cents == 700  # «REGALOS» no deja resto
+    assert sum(r.amount_cents for r in rows.values()) == 11200 + 10000 - 2000 + 1000
+
+
+def test_monthly_series_and_totals_count_splits(conn, split_book):
+    cats = split_book.cats
+    main = {s.key: s.values_cents for s in monthly_series(conn, "2026-11-01", "2026-12-31").series}
+    assert main[cats["Entretenimiento"]] == [2500, 11500]
+    assert main[cats["Comida"]] == [0, 8000]
+    sub = {s.key: s.values_cents
+           for s in monthly_series(conn, "2026-11-01", "2026-12-31", "subcategoria").series}
+    assert sub[cats["Cine"]] == [1000, 7000] and sub[cats["Música"]] == [1000, 3000]
+    tipo = {s.key: s.values_cents
+            for s in monthly_series(conn, "2026-12-01", "2026-12-31", "tipo").series}
+    assert tipo["necesario"] == [3000 + 4000 + 4000]  # Música + Comida (con el resto del hiper)
+    dic = monthly_totals(conn, "2026-12-01", "2026-12-31")[0]
+    # el hiper gasta 8000 (sin la parte de transferencia) y cuenta como un movimiento
+    assert (dic.expenses_cents, dic.n_transactions) == (11200 + 8000 + 1000, 8)
+    assert month_summary(conn, 2026, 12).n_transactions == 8
+
+
+def test_top_concepts_and_anomalies_with_splits(conn, split_book):
+    top = {c.concept: c for c in top_concepts(conn, "2026-12-01", "2026-12-31")}
+    assert (top["HIPERMERCADO"].amount_cents, top["HIPERMERCADO"].n_transactions) == (8000, 1)
+    lines = conn.execute("SELECT COUNT(*) FROM v_ledger WHERE id = ?",
+                         (split_book.hiper,)).fetchone()[0]
+    assert lines == 4  # tres partes y el resto
+    # una parte desproporcionada se juzga contra la mediana de su categoría (Cine: 1000)
+    viaje = split_book.add("2026-12-12", -20000, "VIAJE")
+    set_splits(conn, viaje, [NewSplit(-9000, split_book.cats["Cine"])])
+    a = detect_anomalies(conn, 2026, 12)
+    assert [(t.transaction_id, t.split_id, t.amount_cents, t.category_name)
+            for t in a.transactions] == [
+        (viaje, get_splits(conn, viaje)[0].id, 9000, "Cine")]
+
+
+def test_export_sheets_show_split_lines(conn, split_book, tmp_path):
+    from openpyxl import load_workbook
+
+    out = export_month_close(conn, 2026, 12, tmp_path / "cierre.xlsx")
+    ws = load_workbook(out)["Movimientos"]
+    rows = [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
+    i = next(k for k, r in enumerate(rows) if r[2] == "HIPERMERCADO")
+    assert rows[i][3] == "Dividido" and rows[i][6] == -100
+    assert [(r[0], r[2], r[3], r[6], r[7]) for r in rows[i + 1:i + 5]] == [
+        (None, "↳ Parte 1", "Cine", -30, "palomitas"),
+        (None, "↳ Parte 2", "Música", -10, None),
+        (None, "↳ Parte 3", "Transferencias", -20, None),
+        (None, "↳ Resto", "Comida", -40, None)]
+    j = next(k for k, r in enumerate(rows) if r[2] == "REGALOS")
+    assert rows[j][3] == "Dividido"
+    assert [r[2] for r in rows[j + 1:]] == ["↳ Parte 1"]  # resto 0: sin línea de resto
+
+    csv_path = export_transactions(conn, tmp_path / "todo.csv")
+    text = csv_path.read_text(encoding="utf-8-sig").splitlines()
+    k = next(n for n, line in enumerate(text) if ";HIPERMERCADO;" in line)
+    assert ";Dividido;" in text[k] and text[k].endswith(";-100,00;")
+    assert text[k + 1].split(";") == ["", "", "", "↳ Parte 1", "Cine", "", "-30,00", "palomitas"]
+    assert text[k + 4].split(";")[3:7] == ["↳ Resto", "Comida", "", "-40,00"]
+    xlsx = load_workbook(export_transactions(conn, tmp_path / "todo.xlsx")).active
+    vals = [[c.value for c in row] for row in xlsx.iter_rows(min_row=2)]
+    k = next(n for n, r in enumerate(vals) if r[3] == "HIPERMERCADO")
+    assert vals[k][4] == "Dividido" and vals[k + 4][3:7] == ["↳ Resto", "Comida", None, -40]

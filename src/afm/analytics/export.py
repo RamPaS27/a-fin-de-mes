@@ -19,7 +19,8 @@ from afm.analytics.report import MonthCloseReport, month_close_report
 from afm.analytics.spending import CategorySpend
 from afm.analytics.summary import Baseline
 from afm.db import services, transactions
-from afm.db.models import TransactionFilter
+from afm.db.models import Transaction, TransactionFilter
+from afm.db.splits import REMAINDER, SplitLine, split_lines
 from afm.i18n import tr
 
 _CTX = "Exportación"
@@ -54,6 +55,25 @@ def _header(ws: Worksheet, row: int, labels: Sequence[str]) -> None:
 
 def _diff(b: Baseline | None) -> Decimal | None:
     return _money(b.diff_cents) if b else None
+
+
+def split_label() -> str:
+    """Lo que pone en la columna de categoría un movimiento dividido."""
+    return tr(_CTX, "Dividido")
+
+
+def _lines(t: Transaction) -> list[tuple[str, SplitLine]]:
+    """Líneas de un movimiento dividido con su etiqueta («↳ Parte 1», «↳ Resto»)."""
+    out: list[tuple[str, SplitLine]] = []
+    n = 0
+    for line in split_lines(t.amount_cents, t.category_id, t.splits):
+        if line.kind == REMAINDER:
+            label = tr(_CTX, "Resto")
+        else:
+            n += 1
+            label = tr(_CTX, "Parte {}").format(n)
+        out.append(("↳ " + label, line))
+    return out
 
 
 def _widths(ws: Worksheet, widths: Sequence[int]) -> None:
@@ -171,11 +191,22 @@ def _movements_sheet(ws: Worksheet, conn: sqlite3.Connection, year: int, month: 
         _put(ws, row, 1, date.fromisoformat(t.op_date), fmt=DATE_FORMAT)
         _put(ws, row, 2, accounts.get(t.account_id, ""))
         _put(ws, row, 3, t.display_concept)
-        _put(ws, row, 4, cat.name if cat else uncategorized_label())
-        _put(ws, row, 5, nature_label(cat.nature) if cat else "")
+        if t.splits:
+            _put(ws, row, 4, split_label())
+        else:
+            _put(ws, row, 4, cat.name if cat else uncategorized_label())
+            _put(ws, row, 5, nature_label(cat.nature) if cat else "")
         _put(ws, row, 6, ", ".join(g.name for g in t.tags))
         _put(ws, row, 7, _money(t.amount_cents), fmt=MONEY_FORMAT)
         _put(ws, row, 8, t.notes or "")
+        for label, line in _lines(t):  # partes y resto, debajo del movimiento
+            lcat = categories.get(line.category_id) if line.category_id is not None else None
+            row += 1
+            _put(ws, row, 3, label)
+            _put(ws, row, 4, lcat.name if lcat else uncategorized_label())
+            _put(ws, row, 5, nature_label(lcat.nature) if lcat else "")
+            _put(ws, row, 7, _money(line.amount_cents), fmt=MONEY_FORMAT)
+            _put(ws, row, 8, line.notes or "")
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = f"A1:H{max(row, 2)}"
     _widths(ws, [12, 18, 48, 22, 16, 24, 14, 30])
@@ -188,7 +219,9 @@ def export_month_close(conn: sqlite3.Connection, year: int, month: int, path: Pa
 
     Los importes se guardan como números (euros con dos decimales exactos) con formato de moneda.
     La hoja de movimientos incluye todos los del mes (también las transferencias, que no cuentan
-    en el resumen) de las cuentas indicadas (``None`` = todas).
+    en el resumen) de las cuentas indicadas (``None`` = todas). Un movimiento dividido pone
+    «Dividido» en la categoría y lleva debajo sus partes y su resto («↳»), con su importe y su
+    categoría.
     """
     report = report or month_close_report(conn, year, month, cuentas)
     names = {a.id: a.name for a in services.list_accounts(conn)}
@@ -210,7 +243,9 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
     """Exporta todos los movimientos a .csv (UTF-8 con BOM, «;») o .xlsx según la extensión.
 
     Columnas: fecha, cuenta, concepto original, concepto mostrado, categoría, etiquetas,
-    importe (euros con dos decimales) y notas."""
+    importe (euros con dos decimales) y notas. Un movimiento dividido pone «Dividido» en la
+    categoría y lleva debajo una fila por parte y por resto («↳ Parte 1», «↳ Resto»), con su
+    importe, su categoría y su nota."""
     out = Path(path)
     accounts = {a.id: a.name for a in services.list_accounts(conn)}
     categories = {c.id: c.name for c in services.list_categories(conn, include_archived=True)}
@@ -219,14 +254,22 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
                tr(_CTX, "Importe"), tr(_CTX, "Notas")]
     txs = transactions.list_transactions(conn, newest_first=False)
     xlsx = out.suffix.lower() == ".xlsx"
-    rows = []
+    def money(cents: int) -> Decimal | str:
+        d = _money(cents)
+        return d if xlsx else f"{d:.2f}".replace(".", ",")
+
+    def category(cid: int | None) -> str:
+        return categories.get(cid, "") if cid is not None else ""
+
+    rows: list[list[Any]] = []
     for t in txs:
-        d = _money(t.amount_cents)
         rows.append([date.fromisoformat(t.op_date) if xlsx else t.op_date,
                      accounts.get(t.account_id, ""), t.original_concept, t.display_concept,
-                     categories.get(t.category_id, "") if t.category_id is not None else "",
-                     ", ".join(g.name for g in t.tags),
-                     d if xlsx else f"{d:.2f}".replace(".", ","), t.notes or ""])
+                     split_label() if t.splits else category(t.category_id),
+                     ", ".join(g.name for g in t.tags), money(t.amount_cents), t.notes or ""])
+        for label, line in _lines(t):
+            rows.append([None if xlsx else "", "", "", label, category(line.category_id), "",
+                         money(line.amount_cents), line.notes or ""])
     if xlsx:
         wb = Workbook()
         ws = wb.active
@@ -234,6 +277,8 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
         _header(ws, 1, headers)
         for r, row in enumerate(rows, 2):
             for c, v in enumerate(row, 1):
+                if v is None:
+                    continue
                 _put(ws, r, c, v, fmt=DATE_FORMAT if c == 1 else MONEY_FORMAT if c == 7 else None)
         ws.freeze_panes = "A2"
         _widths(ws, [12, 18, 48, 40, 22, 24, 14, 30])
