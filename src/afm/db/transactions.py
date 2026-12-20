@@ -250,3 +250,41 @@ def remove_transaction_tag(conn: sqlite3.Connection, tx_id: int, tag_id: int) ->
 
 def delete_transaction(conn: sqlite3.Connection, tx_id: int) -> None:
     conn.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+
+
+_CHUNK = 500
+
+
+def find_by_dedupe_keys(conn: sqlite3.Connection, account_id: int, keys: Sequence[str]
+                        ) -> dict[str, sqlite3.Row | tuple]:
+    """Movimientos de la cuenta con esas claves, con el archivo y la fecha de su importación.
+
+    Devuelve ``{dedupe_key: (id, op_date, amount_cents, display_concept, category_id,
+    import_id, filename, imported_at)}``.
+    """
+    out: dict[str, tuple] = {}
+    keys = list(keys)
+    for i in range(0, len(keys), _CHUNK):
+        chunk = keys[i:i + _CHUNK]
+        q = ",".join("?" * len(chunk))
+        for r in conn.execute(
+                "SELECT t.dedupe_key, t.id, t.op_date, t.amount_cents, "
+                "COALESCE(t.concept, t.original_concept), t.category_id, t.import_id, "
+                "i.filename, i.imported_at "
+                "FROM transactions t JOIN imports i ON i.id = t.import_id "
+                f"WHERE t.account_id = ? AND t.dedupe_key IN ({q})", [account_id, *chunk]):
+            out[r[0]] = tuple(r[1:])
+    return out
+
+
+def used_dedupe_suffixes(conn: sqlite3.Connection, account_id: int, base: str) -> set[int]:
+    """Sufijos numéricos ya usados en la cuenta por las claves ``base#k``."""
+    used: set[int] = set()
+    for (key,) in conn.execute(
+            "SELECT dedupe_key FROM transactions WHERE account_id = ? AND dedupe_key LIKE ? "
+            "ESCAPE '\\'", (account_id, base.replace("\\", "\\\\").replace("%", "\\%")
+                             .replace("_", "\\_") + "#%")):
+        suffix = key.rsplit("#", 1)[1]
+        if suffix.isdigit():
+            used.add(int(suffix))
+    return used

@@ -421,7 +421,7 @@ def apply_changes(conn: sqlite3.Connection, tx_id: int, changes: Changes) -> boo
 # ------------------------------------------------------------ importación
 def apply_on_import(rows: Iterable[Any], account_id: int, *,
                     conn: sqlite3.Connection | None = None) -> None:
-    """Calcula `row.rule_result` (un `Changes`) de las filas nuevas de la vista previa.
+    """Calcula `row.rule_result` (un `Changes`) de las filas nuevas (y duplicados forzados) de la vista previa.
 
     `rows` son `PreviewRow` (tienen `.parsed`, `.status` y `.rule_result`). No escribe en la BD:
     `commit_import` guarda el resultado junto con el movimiento.
@@ -429,7 +429,8 @@ def apply_on_import(rows: Iterable[Any], account_id: int, *,
     with use_connection(conn) as c:
         rules = _active_rules(c)
         for row in rows:
-            if row.status != "new":
+            if row.status != "new" and not (row.status == "duplicate"
+                                            and getattr(row, "force", False)):
                 continue
             p = row.parsed
             row.rule_result = evaluate(

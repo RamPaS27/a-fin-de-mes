@@ -115,3 +115,55 @@ def test_undo_deletes_batch_and_transactions(conn, account, tmp_path):
     assert [i.filename for i in list_imports(conn=conn)] == ["a.csv"]
     # tras deshacer, las filas vuelven a ser nuevas
     assert preview_import(write(tmp_path, "c.csv", ROWS), account, MAPPING, conn=conn).rows_new == 2
+
+
+# ---------------------------------------------------------------- duplicados forzados
+def keys(conn):
+    return [r[0] for r in conn.execute("SELECT dedupe_key FROM transactions ORDER BY id")]
+
+
+def test_force_duplicate_flow(conn, account, tmp_path):
+    from afm.rules import engine
+    engine.create_rule(
+        "luz", conditions=[{"field": "original_concept", "op": "contains", "value": "luz"}],
+        actions=[{"type": "set_concept", "value": "Electricidad"}], conn=conn)
+    p = write(tmp_path, "a.csv", ROWS)
+    _, first_id = do_import(conn, account, p)
+
+    prev = preview_import(p, account, MAPPING, conn=conn)
+    assert prev.rows_duplicate == 4 and prev.rows_new == 0
+    assert len(prev.duplicate_rows) == 4 and prev.rows_forced == 0
+    assert set(prev.existing) == {r.dedupe_key for r in prev.rows}
+    m = prev.existing[prev.rows[1].dedupe_key]
+    assert m.filename == "a.csv" and m.import_id == first_id and m.amount_cents == -6430
+
+    prev.rows[1].force = True
+    assert (prev.rows_forced, prev.rows_to_import) == (1, 1)
+    second_id = commit_import(prev, "a.csv", None, conn=conn)
+    assert count(conn) == 5
+    forced = conn.execute(
+        "SELECT dedupe_key, concept, import_id FROM transactions WHERE import_id = ?",
+        (second_id,)).fetchall()
+    assert len(forced) == 1
+    assert forced[0][0] == prev.rows[1].dedupe_key.split("#")[0] + "#1"
+    assert forced[0][1] == "Electricidad"
+    rec = {i.id: i for i in list_imports(account, conn=conn)}[second_id]
+    assert (rec.rows_total, rec.rows_new, rec.rows_duplicate) == (4, 1, 3)
+
+    # tercera importación: todo vuelve a salir como duplicado
+    again = preview_import(p, account, MAPPING, conn=conn)
+    assert again.rows_duplicate == 4 and again.rows_new == 0
+
+
+def test_force_two_identical_rows_in_file(conn, account, tmp_path):
+    line = "05/10/2024;Café;-1,50;100,00"
+    p = write(tmp_path, "b.csv", [line, line])
+    do_import(conn, account, p)
+    prev = preview_import(p, account, MAPPING, conn=conn)
+    assert prev.rows_duplicate == 2
+    for r in prev.rows:
+        r.force = True
+    commit_import(prev, "b.csv", None, conn=conn)
+    ks = keys(conn)
+    assert len(ks) == 4 and len(set(ks)) == 4
+    assert sorted(k.split("#")[1] for k in ks) == ["0", "1", "2", "3"]
