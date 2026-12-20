@@ -476,3 +476,124 @@ def test_category_trends_no_history(conn, book):
     assert all(c.trend.direction is None for c in res.categories)
     res = category_trends(conn, "2026-12-01", "2026-12-31", recientes=5)
     assert res.recent_months == ["2026-12"] and res.savings.direction is None
+
+
+# ------------------------------------------------------------ subcategorías
+@pytest.fixture
+def sub_book(conn):
+    """«Entretenimiento» (principal) con las hijas «Cine» y «Música» y gasto directo.
+
+    Julio solo tiene gasto directo; de agosto a noviembre, 1000 + 1000 + 500 al mes; en diciembre
+    el gasto se dispara (3000 + 2000 + 1500). «Comida» no tiene hijas.
+    """
+    b = Book(conn)
+    ocio = services.create_category(conn, "Entretenimiento", color="#8E24AA", nature="prescindible")
+    services.create_category(conn, "Cine", color="#EC407A", parent_id=ocio.id, nature="prescindible")
+    services.create_category(conn, "Música", color="#26A69A", parent_id=ocio.id, nature="necesario")
+    services.create_category(conn, "Comida", color="#FB8C00", nature="necesario")
+    b.ocio_id = ocio.id
+    b.add("2026-07-05", -500, "OCIO VARIOS", "Entretenimiento")
+    b.add("2026-07-06", -4000, "COMIDA", "Comida")
+    for m in ("2026-08", "2026-09", "2026-10", "2026-11"):
+        b.add(f"{m}-03", -1000, "CINE", "Cine")
+        b.add(f"{m}-04", -1000, "SPOTIFY", "Música")
+        b.add(f"{m}-05", -500, "OCIO VARIOS", "Entretenimiento")
+    b.add("2026-12-03", -2000, "CINE GRANDE", "Cine")
+    b.add("2026-12-04", -1000, "CINE", "Cine")
+    b.add("2026-12-05", -2000, "CONCIERTO", "Música")
+    b.add("2026-12-06", -1500, "OCIO VARIOS", "Entretenimiento")
+    b.add("2026-12-07", -4000, "COMIDA", "Comida")
+    b.add("2026-12-08", -700, "CAJERO")  # sin categoría
+    b.add("2026-12-09", -9999, "TRASPASO", "Transferencias")
+    return b
+
+
+def test_spend_by_category_groups_subcategories(conn, sub_book):
+    rows = spend_by_category(conn, "2026-12-01", "2026-12-31")
+    assert [(r.name, r.amount_cents) for r in rows] == [
+        ("Entretenimiento", 6500), ("Comida", 4000), ("Sin categoría", 700)]
+    ocio = rows[0]
+    assert (ocio.category_id, ocio.color, ocio.nature, ocio.n_transactions) == (
+        sub_book.ocio_id, "#8E24AA", "prescindible", 4)
+    assert [(c.name, c.amount_cents, c.n_transactions) for c in ocio.children] == [
+        ("Cine", 3000, 2), ("Música", 2000, 1), ("Entretenimiento (sin subcategoría)", 1500, 1)]
+    cine, musica, directo = ocio.children
+    assert (cine.color, cine.nature) == ("#EC407A", "prescindible")
+    assert (musica.color, musica.nature) == ("#26A69A", "necesario")
+    assert (directo.category_id, directo.color, directo.nature) == (
+        sub_book.ocio_id, "#8E24AA", "prescindible")
+    assert cine.category_id != sub_book.ocio_id and all(c.children == () for c in ocio.children)
+    assert sum(c.amount_cents for c in ocio.children) == ocio.amount_cents
+    assert cine.share == pytest.approx(3000 / 11200)  # sobre el total del rango
+    assert ocio.share == pytest.approx(6500 / 11200)
+    assert sum(r.share for r in rows) == pytest.approx(1.0)
+    assert sum(c.share for c in ocio.children) == pytest.approx(ocio.share)
+    assert rows[1].children == () and rows[2].children == () and rows[2].category_id is None
+    # sin gasto en las hijas no hay desglose
+    julio = spend_by_category(conn, "2026-07-01", "2026-07-31")
+    assert [(r.name, r.amount_cents, r.children) for r in julio] == [
+        ("Comida", 4000, ()), ("Entretenimiento", 500, ())]
+
+
+def test_category_averages_include_subcategories(conn, sub_book):
+    cats = {c.name: c.id for c in services.list_categories(conn)}
+    avg = category_averages(conn, 2026, 12)
+    assert avg.months == 3
+    assert avg.average_cents[cats["Entretenimiento"]] == 2500  # hijas + directo
+    assert avg.average_cents[cats["Cine"]] == 1000
+    assert avg.average_cents[cats["Música"]] == 1000
+    assert cats["Comida"] not in avg.average_cents  # sin gasto en los 3 meses anteriores
+
+
+def test_monthly_series_main_and_sub(conn, sub_book):
+    cats = {c.name: c.id for c in services.list_categories(conn)}
+    main = monthly_series(conn, "2026-10-01", "2026-12-31", "categoria")
+    assert [s.label for s in main.series] == ["Entretenimiento", "Comida", "Sin categoría"]
+    assert main.series[0].key == cats["Entretenimiento"] and main.series[0].color == "#8E24AA"
+    assert main.series[0].values_cents == [2500, 2500, 6500]
+    assert "Cine" not in {s.label for s in main.series}
+
+    sub = monthly_series(conn, "2026-10-01", "2026-12-31", "subcategoria")
+    by = {s.label: s for s in sub.series}
+    assert set(by) == {"Entretenimiento › Cine", "Entretenimiento › Música", "Entretenimiento", "Comida", "Sin categoría"}
+    assert by["Entretenimiento › Cine"].values_cents == [1000, 1000, 3000]
+    assert by["Entretenimiento › Cine"].key == cats["Cine"] and by["Entretenimiento › Cine"].color == "#EC407A"
+    assert by["Entretenimiento"].values_cents == [500, 500, 1500]  # solo lo directo
+    assert next(s.label for s in sub.series) == "Entretenimiento › Cine"  # mayor gasto primero
+    total = monthly_series(conn, "2026-10-01", "2026-12-31", "total").series[0].values_cents
+    for res in (main, sub):
+        assert [sum(s.values_cents[i] for s in res.series) for i in range(3)] == total
+
+
+def test_category_trends_subcategories(conn, sub_book):
+    res = category_trends(conn, "2026-07-01", "2026-12-31")
+    assert {c.name for c in res.categories} == {"Entretenimiento", "Comida", "Sin categoría"}
+    assert {c.name for c in res.subcategories} == {"Entretenimiento › Cine", "Entretenimiento › Música"}
+    cine = next(c for c in res.subcategories if c.name == "Entretenimiento › Cine")
+    assert cine.values_cents == [0, 1000, 1000, 1000, 1000, 3000]
+    assert cine.nature == "prescindible" and cine.color == "#EC407A"
+    assert cine.trend.recent_avg_cents == round((1000 + 1000 + 3000) / 3)
+    assert res.subcategories == [c for c in res.subcategories]  # lista
+    assert category_trends(conn, "2026-07-01", "2026-12-31", []).subcategories == []
+
+
+def test_detect_anomalies_by_main_category(conn, sub_book):
+    a = detect_anomalies(conn, 2026, 12)
+    assert [(x.name, x.amount_cents) for x in a.categories] == [("Entretenimiento", 6500)]
+    assert a.categories[0].category_id == sub_book.ocio_id
+    assert a.categories[0].color == "#8E24AA"
+    # la mediana de los gastos individuales sigue siendo por categoría exacta
+    assert [t.concept for t in a.transactions] == []
+
+
+def test_export_month_close_indents_subcategories(conn, sub_book, tmp_path):
+    from openpyxl import load_workbook
+
+    out = export_month_close(conn, 2026, 12, tmp_path / "cierre.xlsx")
+    ws = load_workbook(out)["Resumen"]
+    col = [c.value for c in ws["A"]]
+    i = col.index("Entretenimiento")
+    assert col[i + 1:i + 4] == ["   Cine", "   Música", "   Entretenimiento (sin subcategoría)"]
+    assert col[i + 4] == "Comida"
+    assert ws.cell(row=i + 2, column=2).value == 30  # 3000 céntimos
+    assert ws.cell(row=i + 2, column=5).value == 10  # mes anterior de «Cine»

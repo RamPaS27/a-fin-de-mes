@@ -16,6 +16,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from afm.analytics.common import month_bounds, nature_label, uncategorized_label
 from afm.analytics.report import MonthCloseReport, month_close_report
+from afm.analytics.spending import CategorySpend
 from afm.analytics.summary import Baseline
 from afm.db import services, transactions
 from afm.db.models import TransactionFilter
@@ -60,6 +61,18 @@ def _widths(ws: Worksheet, widths: Sequence[int]) -> None:
         ws.column_dimensions[get_column_letter(i)].width = w
 
 
+def _category_row(ws: Worksheet, row: int, c: CategorySpend, label: str,
+                  previous: dict[int | None, int]) -> int:
+    _put(ws, row, 1, label)
+    _put(ws, row, 2, _money(c.amount_cents), fmt=MONEY_FORMAT)
+    _put(ws, row, 3, c.share, fmt=PERCENT_FORMAT)
+    _put(ws, row, 4, nature_label(c.nature))
+    prev = previous.get(c.category_id, 0)
+    _put(ws, row, 5, _money(prev), fmt=MONEY_FORMAT)
+    _put(ws, row, 6, _money(c.amount_cents - prev), fmt=MONEY_FORMAT)
+    return row
+
+
 def _summary_sheet(ws: Worksheet, report: MonthCloseReport, account_names: str) -> None:
     s = report.summary
     month_name = f"{report.month:02d}/{report.year}"
@@ -90,15 +103,12 @@ def _summary_sheet(ws: Worksheet, report: MonthCloseReport, account_names: str) 
                       tr(_CTX, "% del gasto"), tr(_CTX, "Tipo"), tr(_CTX, "Mes anterior"),
                       tr(_CTX, "Diferencia")])
     previous = {c.category_id: c.amount_cents for c in report.previous_categories}
+    previous_subs = {s.category_id: s.amount_cents
+                     for c in report.previous_categories for s in c.children}
     for c in report.categories:
-        row += 1
-        _put(ws, row, 1, c.name)
-        _put(ws, row, 2, _money(c.amount_cents), fmt=MONEY_FORMAT)
-        _put(ws, row, 3, c.share, fmt=PERCENT_FORMAT)
-        _put(ws, row, 4, nature_label(c.nature))
-        prev = previous.get(c.category_id, 0)
-        _put(ws, row, 5, _money(prev), fmt=MONEY_FORMAT)
-        _put(ws, row, 6, _money(c.amount_cents - prev), fmt=MONEY_FORMAT)
+        row = _category_row(ws, row + 1, c, c.name, previous)
+        for sub in c.children:  # subcategorías sangradas bajo su principal
+            row = _category_row(ws, row + 1, sub, "   " + sub.name, previous_subs)
 
     row += 2
     _header(ws, row, [tr(_CTX, "Necesario / prescindible"), tr(_CTX, "Importe"),

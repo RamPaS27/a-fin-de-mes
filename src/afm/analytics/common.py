@@ -98,11 +98,14 @@ def query(conn: sqlite3.Connection, select: str, desde: DateLike, hasta: DateLik
           tail: str = "") -> list[sqlite3.Row]:
     """SELECT sobre los movimientos del rango, sin transferencias y con filtro de cuentas.
 
-    Alias disponibles: ``t`` (v_transactions) y ``c`` (categories, LEFT JOIN: ``c.id`` es NULL
-    si el movimiento no tiene categoría).
+    Alias disponibles: ``t`` (v_transactions), ``c`` (categories, LEFT JOIN: ``c.id`` es NULL
+    si el movimiento no tiene categoría) y ``p`` (categories, LEFT JOIN: la categoría principal
+    de ``c``; es NULL si ``c`` ya es principal o no hay categoría). La categoría principal de un
+    movimiento es ``COALESCE(p.id, c.id)``. La exclusión de transferencias mira ``c.nature``.
     """
     sql = (f"SELECT {select} FROM v_transactions t "
            "LEFT JOIN categories c ON c.id = t.category_id "
+           "LEFT JOIN categories p ON p.id = c.parent_id "
            "WHERE t.op_date >= ? AND t.op_date <= ? AND COALESCE(c.nature, '') <> 'transferencia'")
     args: list[Any] = [to_iso(desde), to_iso(hasta)]
     if cuentas is not None:

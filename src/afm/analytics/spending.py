@@ -23,6 +23,7 @@ from afm.analytics.common import (
     query,
     uncategorized_label,
 )
+from afm.i18n import tr
 
 _EXPENSE = "t.amount_cents < 0"
 
@@ -36,35 +37,78 @@ class CategorySpend:
     amount_cents: int  # gasto, en positivo
     n_transactions: int
     share: float  # fracción del gasto total del rango
+    # Solo en las categorías principales con gasto en alguna subcategoría: una fila por
+    # subcategoría (de mayor a menor gasto) y, al final, otra con lo asignado directamente a
+    # la principal («{principal} (sin subcategoría)», con el id de la principal).
+    children: tuple[CategorySpend, ...] = ()
 
 
 def spend_by_category(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
                       cuentas: Sequence[int] | None = None) -> list[CategorySpend]:
-    """Gasto de cada categoría (por categoría directa, sin sumar subcategorías), de mayor a menor."""
+    """Gasto de cada categoría principal (con el de sus subcategorías sumado), de mayor a menor.
+
+    Los movimientos sin categoría forman la fila «Sin categoría». El desglose por subcategoría
+    de cada principal va en `children`; `share` de todas las filas es sobre el gasto total del
+    rango.
+    """
     rows = query(
         conn, "c.id AS cid, c.name AS name, c.color AS color, c.nature AS nature, "
+        "p.id AS pid, p.name AS pname, p.color AS pcolor, p.nature AS pnature, "
         "SUM(-t.amount_cents) AS total, COUNT(*) AS n",
-        desde, hasta, cuentas, where=_EXPENSE, tail="GROUP BY c.id ORDER BY total DESC, c.id")
+        desde, hasta, cuentas, where=_EXPENSE, tail="GROUP BY c.id")
     grand = sum(r["total"] for r in rows)
-    return [
-        CategorySpend(
-            r["cid"], r["name"] or uncategorized_label(), r["color"] or UNCATEGORIZED_COLOR,
-            r["nature"] or "sin_clasificar", r["total"], r["n"],
-            r["total"] / grand if grand else 0.0)
-        for r in rows
-    ]
+
+    def share(total: int) -> float:
+        return total / grand if grand else 0.0
+
+    groups: dict[int | None, list[sqlite3.Row]] = defaultdict(list)
+    for r in rows:
+        groups[r["pid"] if r["pid"] is not None else r["cid"]].append(r)
+
+    out: list[CategorySpend] = []
+    for main_id, members in groups.items():
+        subs = [r for r in members if r["pid"] is not None]
+        direct = [r for r in members if r["pid"] is None]  # a lo sumo una (la propia principal)
+        if subs:
+            first = subs[0]
+            name, color, nature = first["pname"], first["pcolor"], first["pnature"]
+        else:
+            name, color, nature = direct[0]["name"], direct[0]["color"], direct[0]["nature"]
+        total = sum(r["total"] for r in members)
+        n = sum(r["n"] for r in members)
+        children: list[CategorySpend] = []
+        if subs:
+            children = [
+                CategorySpend(r["cid"], r["name"], r["color"], r["nature"], r["total"], r["n"],
+                              share(r["total"]))
+                for r in sorted(subs, key=lambda r: (-r["total"], r["cid"]))]
+            if direct:
+                d = direct[0]
+                children.append(CategorySpend(
+                    main_id, tr("Análisis", "{} (sin subcategoría)").format(name), color,
+                    nature or "sin_clasificar", d["total"], d["n"], share(d["total"])))
+        out.append(CategorySpend(
+            main_id, name or uncategorized_label(), color or UNCATEGORIZED_COLOR,
+            nature or "sin_clasificar", total, n, share(total), tuple(children)))
+    out.sort(key=lambda c: (-c.amount_cents, -1 if c.category_id is None else c.category_id))
+    return out
 
 
 @dataclass(frozen=True, slots=True)
 class CategoryBaselines:
     """Gasto medio mensual de cada categoría en los meses anteriores a uno dado."""
     months: int  # meses realmente usados (menos de N si el historial es corto; 0 = sin historial)
-    average_cents: dict[int | None, int]  # categoría (None = sin categoría) → media; ausente = 0
+    # categoría (None = sin categoría) → media; ausente = 0. Las principales llevan el gasto de
+    # sus subcategorías sumado y cada subcategoría, el suyo directo (los ids son únicos).
+    average_cents: dict[int | None, int]
 
 
 def category_averages(conn: sqlite3.Connection, year: int, month: int, n: int = 3,
                       cuentas: Sequence[int] | None = None) -> CategoryBaselines:
     """Media mensual del gasto por categoría en los `n` meses anteriores al indicado.
+
+    Devuelve la media de cada categoría principal (con sus subcategorías sumadas) y también la
+    de cada subcategoría (solo su gasto directo).
 
     Igual que en `month_summary`, solo cuentan los meses desde el primer movimiento registrado
     (un mes posterior sin gasto en la categoría sí cuenta como cero).
@@ -75,20 +119,22 @@ def category_averages(conn: sqlite3.Connection, year: int, month: int, n: int = 
     if not used:
         return CategoryBaselines(0, {})
     rows = query(
-        conn, "c.id AS cid, SUM(-t.amount_cents) AS total",
+        conn, "c.id AS cid, p.id AS pid, SUM(-t.amount_cents) AS total",
         month_bounds(int(min(used)[:4]), int(min(used)[5:]))[0],
         month_bounds(int(max(used)[:4]), int(max(used)[5:]))[1], cuentas,
         where=_EXPENSE, tail="GROUP BY c.id")
     totals: dict[int | None, int] = defaultdict(int)
     for r in rows:
         totals[r["cid"]] += r["total"]
+        if r["pid"] is not None:
+            totals[r["pid"]] += r["total"]
     return CategoryBaselines(
         len(used), {cid: round(Fraction(total, len(used))) for cid, total in totals.items()})
 
 
 @dataclass(frozen=True, slots=True)
 class MonthlySeries:
-    key: int | str | None  # id de categoría, naturaleza o 'total'
+    key: int | str | None  # id de categoría (principal o subcategoría), naturaleza o 'total'
     label: str
     color: str
     values_cents: list[int]  # alineados con `SeriesResult.months`
@@ -105,20 +151,24 @@ class SeriesResult:
 
 
 def monthly_series(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
-                   por: Literal["categoria", "tipo", "total"] = "categoria",
+                   por: Literal["categoria", "subcategoria", "tipo", "total"] = "categoria",
                    cuentas: Sequence[int] | None = None) -> SeriesResult:
-    """Gasto mensual del rango, agrupado por categoría, por naturaleza o en total.
+    """Gasto mensual del rango, agrupado por categoría principal, por subcategoría, por
+    naturaleza o en total.
 
-    Las series de categoría salen ordenadas por gasto total (mayor primero); las de tipo, en
-    el orden necesario / prescindible / sin clasificar.
+    ``por="categoria"`` suma cada subcategoría en su principal; ``por="subcategoria"`` agrupa
+    por la categoría exacta y etiqueta las subcategorías «Padre › Hija». Las series de categoría
+    salen ordenadas por gasto total (mayor primero); las de tipo, en el orden necesario /
+    prescindible / sin clasificar.
     """
-    if por not in ("categoria", "tipo", "total"):
+    if por not in ("categoria", "subcategoria", "tipo", "total"):
         raise ValueError(f"'por' inválido: {por!r}")
     months = months_between(desde, hasta)
     index = {m: i for i, m in enumerate(months)}
     rows = query(
         conn, "substr(t.op_date, 1, 7) AS m, c.id AS cid, c.name AS name, c.color AS color, "
-        "c.nature AS nature, SUM(-t.amount_cents) AS total",
+        "c.nature AS nature, p.id AS pid, p.name AS pname, p.color AS pcolor, "
+        "p.nature AS pnature, SUM(-t.amount_cents) AS total",
         desde, hasta, cuentas, where=_EXPENSE, tail="GROUP BY m, c.id")
 
     # clave → [etiqueta, color, valores]
@@ -130,8 +180,16 @@ def monthly_series(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
         acc["total"] = ("", "#455A64", [0] * len(months))
     for r in rows:
         if por == "categoria":
-            key: int | str | None = r["cid"]
-            label, color = r["name"] or uncategorized_label(), r["color"] or UNCATEGORIZED_COLOR
+            sub = r["pid"] is not None
+            key: int | str | None = r["pid"] if sub else r["cid"]
+            name, color = (r["pname"], r["pcolor"]) if sub else (r["name"], r["color"])
+            label, color = name or uncategorized_label(), color or UNCATEGORIZED_COLOR
+        elif por == "subcategoria":
+            key = r["cid"]
+            label = r["name"] or uncategorized_label()
+            if r["pid"] is not None:
+                label = f"{r['pname']} › {label}"
+            color = r["color"] or UNCATEGORIZED_COLOR
         elif por == "tipo":
             key = expense_nature(r["nature"])
             label, color = acc[key][0], acc[key][1]
@@ -140,7 +198,7 @@ def monthly_series(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
         values = acc.setdefault(key, (label, color, [0] * len(months)))[2]
         values[index[r["m"]]] += r["total"]
     series = [MonthlySeries(k, label, color, v) for k, (label, color, v) in acc.items()]
-    if por == "categoria":
+    if por in ("categoria", "subcategoria"):
         series.sort(key=lambda s: -s.total_cents)
     return SeriesResult(months, series)
 

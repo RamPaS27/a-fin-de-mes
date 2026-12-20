@@ -27,7 +27,7 @@ MEDIAN_FACTOR = 3.0
 
 @dataclass(frozen=True, slots=True)
 class CategoryAnomaly:
-    category_id: int | None
+    category_id: int | None  # categoría principal
     name: str
     color: str
     nature: str
@@ -63,10 +63,11 @@ def _category_anomalies(conn: sqlite3.Connection, year: int, month: int,
     if len(prior) < MIN_HISTORY_MONTHS:
         return []
     rows = query(
-        conn, "substr(t.op_date, 1, 7) AS m, c.id AS cid, c.name AS name, c.color AS color, "
-        "c.nature AS nature, SUM(-t.amount_cents) AS total",
+        conn, "substr(t.op_date, 1, 7) AS m, COALESCE(p.id, c.id) AS cid, "
+        "COALESCE(p.name, c.name) AS name, COALESCE(p.color, c.color) AS color, "
+        "COALESCE(p.nature, c.nature) AS nature, SUM(-t.amount_cents) AS total",
         f"{prior[-1]}-01", month_bounds(year, month)[1], cuentas, where="t.amount_cents < 0",
-        tail="GROUP BY m, c.id")
+        tail="GROUP BY m, COALESCE(p.id, c.id)")
     current_key = month_key(year, month)
     info: dict[int | None, sqlite3.Row] = {}
     totals: dict[int | None, dict[str, int]] = defaultdict(dict)
@@ -124,11 +125,12 @@ def detect_anomalies(conn: sqlite3.Connection, year: int, month: int,
                      cuentas: Sequence[int] | None = None) -> Anomalies:
     """Anomalías del mes.
 
-    * Categorías cuyo gasto del mes supera la media más 2σ (desviación típica muestral) de los
+    * Categorías principales (con sus subcategorías sumadas) cuyo gasto del mes supera la media más 2σ (desviación típica muestral) de los
       6 meses anteriores (los meses sin gasto cuentan como 0). Hace falta al menos 3 meses de
       historial y que la categoría haya gastado algo antes.
     * Gastos individuales que superan 3 veces la mediana de los gastos de su categoría en los
-      12 meses anteriores y el propio mes (mínimo 3 gastos en la categoría).
+      12 meses anteriores y el propio mes (mínimo 3 gastos en la categoría exacta, sin
+      agrupar las subcategorías en su principal).
     """
     return Anomalies(_category_anomalies(conn, year, month, cuentas),
                      _transaction_anomalies(conn, year, month, cuentas))

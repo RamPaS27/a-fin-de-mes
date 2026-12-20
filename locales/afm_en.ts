@@ -687,6 +687,12 @@ Detalles en el registro:
         <comment>La IA ha devuelto un error HTTP {}.</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/afm/analytics/spending.py" line="88"/>
+        <source>Análisis</source>
+        <comment>{} (sin subcategoría)</comment>
+        <translation>{} (no subcategory)</translation>
+    </message>
 </context>
 <context>
     <name>AccountDialog</name>

@@ -28,7 +28,7 @@ class MonthCloseReport:
     year: int
     month: int
     summary: MonthSummary
-    categories: list[CategorySpend]  # gasto del mes por categoría
+    categories: list[CategorySpend]  # gasto del mes por categoría principal (con `children`)
     previous_categories: list[CategorySpend]  # ídem del mes anterior, para comparar
     nature: NatureMonth  # necesario / prescindible / sin clasificar del mes
     top_concepts: list[ConceptSpend]

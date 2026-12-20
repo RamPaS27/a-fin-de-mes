@@ -90,6 +90,8 @@ class TrendsResult:
     savings: MetricTrend = None  # type: ignore[assignment]
     savings_rate_recent: float | None = None
     savings_rate_previous: float | None = None
+    #: Series de las subcategorías con gasto (con la etiqueta «Padre › Hija»).
+    subcategories: list[CategoryTrend] = field(default_factory=list)
 
 
 def _rate(income: int, savings: int) -> float | None:
@@ -98,7 +100,8 @@ def _rate(income: int, savings: int) -> float | None:
 
 def category_trends(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
                     cuentas: Sequence[int] | None = None, recientes: int = 3) -> TrendsResult:
-    """Tendencia del gasto por categoría y de ingresos, gastos y ahorro en el rango.
+    """Tendencia del gasto por categoría principal (en `categories`), por subcategoría (en
+    `subcategories`) y de ingresos, gastos y ahorro en el rango.
 
     Los meses recientes son los últimos `recientes`; los anteriores, el resto del rango desde
     el primer movimiento (los meses previos a él no cuentan como cero).
@@ -111,15 +114,24 @@ def category_trends(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
                     if first is not None and months[i] >= first]
 
     natures = {r["id"]: r["nature"] for r in conn.execute("SELECT id, nature FROM categories")}
-    cats = []
-    for s in monthly_series(conn, desde, hasta, "categoria", cuentas).series:
-        if s.total_cents <= 0:
-            continue
-        cid = s.key if isinstance(s.key, int) else None
-        cats.append(CategoryTrend(
-            cid, s.label, s.color, expense_nature(natures.get(cid)), s.values_cents,
-            metric_trend(s.values_cents, recent_idx, previous_idx)))
-    cats.sort(key=lambda c: (c.trend.diff_cents is None, -(c.trend.diff_cents or 0), c.name))
+    parents = {r["id"]: r["parent_id"] for r in conn.execute("SELECT id, parent_id FROM categories")}
+
+    def build(por: str, only_children: bool) -> list[CategoryTrend]:
+        out = []
+        for s in monthly_series(conn, desde, hasta, por, cuentas).series:  # type: ignore[arg-type]
+            if s.total_cents <= 0:
+                continue
+            cid = s.key if isinstance(s.key, int) else None
+            if only_children and parents.get(cid) is None:
+                continue
+            out.append(CategoryTrend(
+                cid, s.label, s.color, expense_nature(natures.get(cid)), s.values_cents,
+                metric_trend(s.values_cents, recent_idx, previous_idx)))
+        out.sort(key=lambda c: (c.trend.diff_cents is None, -(c.trend.diff_cents or 0), c.name))
+        return out
+
+    cats = build("categoria", False)
+    subs = build("subcategoria", True)
 
     totals = monthly_totals(conn, desde, hasta, cuentas)
     inc = [t.income_cents for t in totals]
@@ -132,7 +144,7 @@ def category_trends(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
     return TrendsResult(
         months, [months[i] for i in recent_idx], [months[i] for i in previous_idx], cats,
         metric_trend(inc, recent_idx, previous_idx), metric_trend(exp, recent_idx, previous_idx),
-        metric_trend(sav, recent_idx, previous_idx), rate(recent_idx), rate(previous_idx))
+        metric_trend(sav, recent_idx, previous_idx), rate(recent_idx), rate(previous_idx), subs)
 
 
 __all__ = [
