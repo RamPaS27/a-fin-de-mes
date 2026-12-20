@@ -40,6 +40,7 @@ from afm.importing.readers import Grid, detect_kind, read_grid
 from afm.ui import messages
 from afm.ui.bank_dialogs import AccountDialog
 from afm.ui.dbaccess import open_db
+from afm.ui.duplicates_dialog import DuplicatesDialog
 from afm.ui.mapping_widgets import (
     MappingOptions,
     column_letter,
@@ -774,9 +775,17 @@ class PreviewModel(QAbstractTableModel):
         self._categories, self._tags = result.categories, result.tags
         self.endResetModel()
 
-    def status_text(self, status: str) -> str:
+    def status_text(self, status: str, force: bool = False) -> str:
+        if status == "duplicate" and force:
+            return self.tr("Duplicado (se importará)")
         return {"new": self.tr("Nuevo"), "duplicate": self.tr("Duplicado"),
                 "invalid": self.tr("Con error")}[status]
+
+    def refresh(self) -> None:
+        """Repinta todas las filas (cambian los duplicados marcados)."""
+        if self._rows:
+            self.dataChanged.emit(self.index(0, 0),
+                                  self.index(len(self._rows) - 1, len(self._headers) - 1))
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: B008
         return 0 if parent.isValid() else len(self._rows)
@@ -792,7 +801,7 @@ class PreviewModel(QAbstractTableModel):
     def _text(self, row, col: int) -> str:  # type: ignore[no-untyped-def]
         p, rules = row.parsed, row.rule_result
         if col == 0:
-            return self.status_text(row.status)
+            return self.status_text(row.status, row.force)
         if col == 1:
             return format_date(p.op_date) if p.op_date else ""
         if col == 2:
@@ -824,7 +833,7 @@ class PreviewModel(QAbstractTableModel):
         if role == Qt.BackgroundRole:
             if row.status == "invalid":
                 return QBrush(_with_alpha(current_theme().error, 70))
-            if row.status == "duplicate":
+            if row.status == "duplicate" and not row.force:
                 return QBrush(_with_alpha(current_theme().text_secondary, 50))
         return None
 
@@ -834,8 +843,10 @@ class PreviewPage(QWizardPage):
         super().__init__()
         self.wiz = wizard
         self.setTitle(self.tr("Vista previa"))
-        self.setSubTitle(self.tr("Así quedarán los movimientos. Los duplicados no se importarán."))
+        self.setSubTitle(self.tr(
+            "Así quedarán los movimientos. Los duplicados no se importan salvo que los marques."))
         self._ready = False
+        self._asked_duplicates = False
         self._token = 0
         self.model = PreviewModel(self)
         self.view = QTableView()
@@ -851,12 +862,19 @@ class PreviewPage(QWizardPage):
         self.summary_label = QLabel()
         self.summary_label.setWordWrap(True)
         _big_font(self.summary_label)
+        self.duplicates_button = make_button(self.tr("Revisar duplicados ({})…").format(0), "merge")
+        self.duplicates_button.clicked.connect(self._review_duplicates)
+        self.duplicates_button.hide()
         layout = QVBoxLayout(self)
         layout.addWidget(self.progress)
         layout.addWidget(self.status)
         layout.addWidget(self.already_label)
         layout.addWidget(self.view, 1)
         layout.addWidget(self.summary_label)
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.duplicates_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
 
     def initializePage(self) -> None:
         s = self.wiz.session
@@ -866,6 +884,8 @@ class PreviewPage(QWizardPage):
         self._token += 1
         token = self._token
         self._ready = False
+        self._asked_duplicates = False
+        self.duplicates_button.hide()
         self.progress.show()
         _show(self.status, self.tr("Calculando la vista previa…"))
         _show(self.already_label, "")
@@ -906,15 +926,21 @@ class PreviewPage(QWizardPage):
 
     def _show_summary(self, p: ImportPreview) -> None:
         _show(self.status, "")
-        new_amounts = [r.parsed.amount_cents for r in p.new_rows
-                       if r.parsed.amount_cents is not None]
+        dups = p.duplicate_rows
+        self.duplicates_button.setText(self.tr("Revisar duplicados ({})…").format(len(dups)))
+        self.duplicates_button.setVisible(bool(dups))
+        new_amounts = [r.parsed.amount_cents for r in p.rows
+                       if (r.status == "new" or (r.status == "duplicate" and r.force))
+                       and r.parsed.amount_cents is not None]
         income = sum(a for a in new_amounts if a > 0)
         expenses = sum(a for a in new_amounts if a < 0)
         self.summary_label.setText(
             self.tr("Total: {} · Nuevos: {} · Duplicados: {} · Con error: {}").format(
                 p.rows_total, p.rows_new, p.rows_duplicate, p.rows_invalid)
+            + ("\n" + self.tr("Se importarán %n duplicado(s) marcado(s).", "", p.rows_forced)
+               if p.rows_forced else "")
             + "\n"
-            + self.tr("Entradas nuevas: {} · Salidas nuevas: {}").format(
+            + self.tr("Entradas a importar: {} · Salidas a importar: {}").format(
                 format_money(income), format_money(expenses)))
         self.summary_label.show()
         if p.file_already_imported:
@@ -922,6 +948,30 @@ class PreviewPage(QWizardPage):
             _show(self.already_label,
                   self.tr("Este archivo ya se importó antes en esta cuenta (el {}).").format(when),
                   WARNING_STYLE)
+
+    def ask_duplicates(self) -> bool:
+        """Abre la ventana de duplicados; `True` si se aceptó (y entonces refresca la página)."""
+        s = self.wiz.session
+        p = s.preview
+        if p is None or not p.duplicate_rows:
+            return False
+        dialog = DuplicatesDialog(p.duplicate_rows, p.existing, s.categories, self)
+        accepted = dialog.exec() == QDialog.Accepted
+        if accepted:
+            self.model.refresh()
+            self._show_summary(p)
+        return accepted
+
+    def _review_duplicates(self) -> None:
+        self._asked_duplicates = True  # ya los ha revisado: no se vuelve a preguntar al avanzar
+        self.ask_duplicates()
+
+    def validatePage(self) -> bool:
+        p = self.wiz.session.preview
+        if not self._asked_duplicates and p is not None and p.duplicate_rows:
+            self._asked_duplicates = True
+            self.ask_duplicates()  # aceptar o cancelar, se puede avanzar
+        return True
 
     def isComplete(self) -> bool:
         return self._ready
@@ -965,12 +1015,14 @@ class ConfirmPage(QWizardPage):
             self.tr("Archivo: {}").format(Path(s.path).name),
             self.tr("Cuenta: {}").format(s.account_name),
             self.tr("Se importarán %n movimiento(s) nuevo(s).", "", p.rows_new),
-            self.tr("Se omitirán %n duplicado(s).", "", p.rows_duplicate),
         ]
+        if p.rows_forced:
+            lines.append(self.tr("Se importarán %n duplicado(s) marcado(s).", "", p.rows_forced))
+        lines.append(self.tr("Se omitirán %n duplicado(s).", "", p.rows_duplicate - p.rows_forced))
         if p.rows_invalid:
             lines.append(self.tr("Se omitirán %n fila(s) con error.", "", p.rows_invalid))
         self.summary.setText("\n".join(lines))
-        if p.rows_new == 0:
+        if p.rows_to_import == 0:
             _show(self.message, self.tr("No hay movimientos nuevos que importar."), WARNING_STYLE)
         elif p.file_already_imported:
             _show(self.message, self.tr("Este archivo ya se importó antes en esta cuenta."),
@@ -990,7 +1042,7 @@ class ConfirmPage(QWizardPage):
 
     def isComplete(self) -> bool:
         p = self.wiz.session.preview
-        if p is None or self._committing or p.rows_new == 0:
+        if p is None or self._committing or p.rows_to_import == 0:
             return False
         return not p.file_already_imported or self.force_check.isChecked()
 

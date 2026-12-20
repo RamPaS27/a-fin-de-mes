@@ -3,14 +3,17 @@ import threading
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QWizard
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWizard
 
 from afm.db import services
 from afm.db.connection import connect
+from afm.i18n import format_date
 from afm.importing import pipeline
 from afm.rules import engine
 from afm.ui import import_wizard, messages, workers
 from afm.ui.bank_dialogs import AccountDialog
+from afm.ui.duplicates_dialog import DuplicatesDialog
 from afm.ui.import_wizard import (
     PAGE_CONFIRM,
     PAGE_FILE,
@@ -28,6 +31,12 @@ from tests.ui_helpers import (
     to_confirm,
     to_mapping,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_duplicates_dialog(monkeypatch):
+    """Evita que `exec()` bloquee los tests: sin duplicados marcados salvo que el test los marque."""
+    monkeypatch.setattr(import_wizard.PreviewPage, "ask_duplicates", lambda self: False)
 
 
 @pytest.fixture
@@ -566,3 +575,197 @@ def test_message_and_confidence_follow_theme(qtbot, make_wizard, account, tmp_pa
             assert confidence_background("high") in wiz.mapping_page.role_combos[0].styleSheet()
     finally:
         apply_theme(app, "light")
+
+
+# ------------------------------------------------------------ duplicados elegidos
+def import_first(qtbot, make_wizard, tmp_path):
+    wiz = make_wizard()
+    to_mapping(qtbot, wiz, make_xlsx(tmp_path / "a.xlsx"))
+    to_confirm(qtbot, wiz)
+    click(qtbot, wiz, QWizard.FinishButton)
+    qtbot.waitUntil(lambda: wiz.import_id is not None, timeout=5000)
+
+
+def to_preview(qtbot, wiz, path):
+    to_mapping(qtbot, wiz, path)
+    next_page(qtbot, wiz, PAGE_PREVIEW)
+    qtbot.waitUntil(wiz.preview_page.isComplete, timeout=5000)
+
+
+def overlapping_file(tmp_path):
+    from datetime import date
+
+    extra = [*MOVEMENTS[2:], (date(2024, 10, 5), "Gasolinera", -50.0, 2633.55)]
+    return make_xlsx(tmp_path / "b.xlsx", extra)
+
+
+def test_duplicates_button_only_with_duplicates(qtbot, make_wizard, conn, account, tmp_path):
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, make_xlsx(tmp_path / "a.xlsx"))
+    assert not wiz.preview_page.duplicates_button.isVisible()
+    next_page(qtbot, wiz, PAGE_CONFIRM)
+    click(qtbot, wiz, QWizard.FinishButton)
+    qtbot.waitUntil(lambda: wiz.import_id is not None, timeout=5000)
+
+    wiz2 = make_wizard()
+    to_preview(qtbot, wiz2, overlapping_file(tmp_path))
+    button = wiz2.preview_page.duplicates_button
+    assert button.isVisible() and "(2)" in button.text()
+
+
+def test_duplicates_dialog_check_all_and_none(qtbot, make_wizard, conn, account, tmp_path):
+    import_first(qtbot, make_wizard, tmp_path)
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, overlapping_file(tmp_path))
+    p = wiz.session.preview
+    dialog = DuplicatesDialog(p.duplicate_rows, p.existing, wiz.session.categories)
+    qtbot.addWidget(dialog)
+    assert dialog.windowTitle() == "Movimientos duplicados"
+    assert dialog.table.rowCount() == 2
+    assert dialog.checked_count() == 0
+    assert dialog.counter_label.text() == "0 de 2 marcados para importar"
+    when = format_date(p.existing[p.duplicate_rows[0].dedupe_key].imported_at[:10])
+    assert dialog.table.item(0, 4).text() == f"Importado el {when} desde «a.xlsx»"
+    assert dialog.table.item(0, 2).textAlignment() & Qt.AlignRight
+    assert dialog.table.item(0, 2).foreground().color().name() == QColor(
+        current_theme().expense).name()
+    qtbot.mouseClick(dialog.check_all_button, Qt.LeftButton)
+    assert dialog.checked_count() == 2
+    assert dialog.counter_label.text() == "2 de 2 marcados para importar"
+    qtbot.mouseClick(dialog.uncheck_all_button, Qt.LeftButton)
+    assert dialog.checked_count() == 0
+    dialog.table.item(1, 0).setCheckState(Qt.Checked)
+    assert dialog.counter_label.text() == "1 de 2 marcados para importar"
+
+
+def test_duplicates_dialog_accept_applies_and_cancel_does_not(qtbot, make_wizard, conn, account,
+                                                              tmp_path):
+    import_first(qtbot, make_wizard, tmp_path)
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, overlapping_file(tmp_path))
+    p = wiz.session.preview
+    rows = p.duplicate_rows
+    assert [r.force for r in rows] == [False, False]
+
+    dialog = DuplicatesDialog(rows, p.existing, wiz.session.categories)
+    qtbot.addWidget(dialog)
+    dialog.table.item(1, 0).setCheckState(Qt.Checked)
+    dialog.reject()
+    assert [r.force for r in rows] == [False, False]
+
+    dialog = DuplicatesDialog(rows, p.existing, wiz.session.categories)
+    qtbot.addWidget(dialog)
+    dialog.table.item(1, 0).setCheckState(Qt.Checked)
+    dialog.buttons.button(QDialogButtonBox.Ok).click()
+    assert [r.force for r in rows] == [False, True]
+    assert p.rows_forced == 1
+
+    # al reabrirlo parte del valor actual de `force`
+    dialog = DuplicatesDialog(rows, p.existing, wiz.session.categories)
+    qtbot.addWidget(dialog)
+    assert [dialog.is_checked(0), dialog.is_checked(1)] == [False, True]
+
+
+def test_going_next_asks_for_duplicates_once(qtbot, make_wizard, conn, account, tmp_path,
+                                             monkeypatch):
+    import_first(qtbot, make_wizard, tmp_path)
+    calls = []
+    monkeypatch.setattr(import_wizard.PreviewPage, "ask_duplicates",
+                        lambda self: calls.append(1) or False)  # «cancelar» también deja avanzar
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, overlapping_file(tmp_path))
+    assert calls == []
+    next_page(qtbot, wiz, PAGE_CONFIRM)
+    assert calls == [1]
+    click(qtbot, wiz, QWizard.BackButton)
+    qtbot.waitUntil(lambda: wiz.currentId() == PAGE_PREVIEW, timeout=5000)
+    next_page(qtbot, wiz, PAGE_CONFIRM)
+    assert calls == [1]
+
+
+def test_no_duplicates_no_question(qtbot, make_wizard, conn, account, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(import_wizard.PreviewPage, "ask_duplicates",
+                        lambda self: calls.append(1) or True)
+    wiz = make_wizard()
+    to_mapping(qtbot, wiz, make_xlsx(tmp_path / "a.xlsx"))
+    to_confirm(qtbot, wiz)
+    assert calls == []
+
+
+def test_forced_duplicate_is_confirmed_and_imported(qtbot, make_wizard, conn, account, tmp_path,
+                                                    monkeypatch):
+    import_first(qtbot, make_wizard, tmp_path)
+    assert len(transactions(conn)) == 4
+
+    def accept_first(page):
+        page.wiz.session.preview.duplicate_rows[0].force = True
+        page.model.refresh()
+        page._show_summary(page.wiz.session.preview)
+        return True
+
+    monkeypatch.setattr(import_wizard.PreviewPage, "ask_duplicates", accept_first)
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, overlapping_file(tmp_path))
+    next_page(qtbot, wiz, PAGE_CONFIRM)
+    page = wiz.preview_page
+    assert page.model.index(0, 0).data() == "Duplicado (se importará)"
+    assert page.model.index(0, 0).data(Qt.BackgroundRole) is None
+    assert page.model.index(1, 0).data() == "Duplicado"
+    assert page.model.index(1, 0).data(Qt.BackgroundRole) is not None
+    text = wiz.confirm_page.summary.text()
+    assert "Se importarán 1 duplicado(s) marcado(s)." in text
+    assert "importarán 1 movimiento" in text and "omitirán 1 duplicado" in text
+    click(qtbot, wiz, QWizard.FinishButton)
+    qtbot.waitUntil(lambda: wiz.import_id is not None, timeout=5000)
+    assert len(transactions(conn)) == 6  # 4 + el nuevo + el duplicado marcado
+    rec = pipeline.list_imports(conn=conn)[0]
+    assert (rec.rows_total, rec.rows_new, rec.rows_duplicate) == (3, 2, 1)
+
+
+def test_only_forced_duplicates_allow_finishing(qtbot, make_wizard, conn, account, tmp_path,
+                                                monkeypatch):
+    import_first(qtbot, make_wizard, tmp_path)
+    # otro archivo con los mismos movimientos (distinto sha256): todo son duplicados
+    same = make_xlsx(tmp_path / "c.xlsx", title="Otro título")
+
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, same)
+    next_page(qtbot, wiz, PAGE_CONFIRM)
+    assert "No hay movimientos nuevos" in wiz.confirm_page.message.text()
+    assert not wiz.button(QWizard.FinishButton).isEnabled()
+
+    def force_all(page):
+        for r in page.wiz.session.preview.duplicate_rows:
+            r.force = True
+        return True
+
+    monkeypatch.setattr(import_wizard.PreviewPage, "ask_duplicates", force_all)
+    wiz2 = make_wizard()
+    to_preview(qtbot, wiz2, same)
+    next_page(qtbot, wiz2, PAGE_CONFIRM)
+    assert not wiz2.confirm_page.message.isVisible()
+    assert wiz2.button(QWizard.FinishButton).isEnabled()
+    click(qtbot, wiz2, QWizard.FinishButton)
+    qtbot.waitUntil(lambda: wiz2.import_id is not None, timeout=5000)
+    assert len(transactions(conn)) == 8
+
+
+def test_ask_duplicates_applies_and_refreshes(qtbot, make_wizard, conn, account, tmp_path,
+                                              monkeypatch):
+    import_first(qtbot, make_wizard, tmp_path)
+    def fake_exec(self):
+        self.set_all(True)
+        self.accept()
+        return QDialog.Accepted
+
+    monkeypatch.setattr(DuplicatesDialog, "exec", fake_exec)
+    wiz = make_wizard()
+    to_preview(qtbot, wiz, overlapping_file(tmp_path))
+    page = wiz.preview_page
+    monkeypatch.undo()  # quita el `ask_duplicates` falso: se usa el real
+    monkeypatch.setattr(DuplicatesDialog, "exec", fake_exec)
+    assert page.ask_duplicates()
+    assert wiz.session.preview.rows_forced == 2
+    assert "Se importarán 2 duplicado(s) marcado(s)." in page.summary_label.text()
+    assert page.model.index(0, 0).data() == "Duplicado (se importará)"

@@ -397,25 +397,25 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="495"/>
+        <location filename="../src/afm/rules/engine.py" line="496"/>
         <source>Rules</source>
         <comment>La regla no está guardada</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="543"/>
+        <location filename="../src/afm/rules/engine.py" line="544"/>
         <source>Rules</source>
         <comment>Campo no reversible: {}</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="604"/>
+        <location filename="../src/afm/rules/engine.py" line="605"/>
         <source>Rules</source>
         <comment>La regla no existe</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/rules/engine.py" line="726"/>
+        <location filename="../src/afm/rules/engine.py" line="727"/>
         <source>Rules</source>
         <comment>Concepto contiene «{}»</comment>
         <translation type="unfinished"></translation>
@@ -937,7 +937,7 @@ Importa un extracto bancario en «Importar» y aquí verás tus gráficos.</sour
         <location filename="../src/afm/ui/pages/analysis.py" line="559"/>
         <location filename="../src/afm/ui/pages/analysis.py" line="602"/>
         <source>Importe</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Amount</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="467"/>
@@ -1064,7 +1064,7 @@ Importa un extracto bancario en «Importar» y aquí verás tus gráficos.</sour
         <location filename="../src/afm/ui/pages/analysis.py" line="559"/>
         <location filename="../src/afm/ui/pages/analysis.py" line="602"/>
         <source>Concepto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Description</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="559"/>
@@ -1458,7 +1458,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="75"/>
         <source>Tipo</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Type</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/categories.py" line="75"/>
@@ -1786,27 +1786,27 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>ConfirmPage</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="939"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="989"/>
         <source>Confirmar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="944"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="994"/>
         <source>Importar de todas formas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="965"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1015"/>
         <source>Archivo: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="966"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1016"/>
         <source>Cuenta: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/import_wizard.py" line="967"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1017"/>
         <source>Se importarán %n movimiento(s) nuevo(s).</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1814,15 +1814,23 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/import_wizard.py" line="968"/>
-        <source>Se omitirán %n duplicado(s).</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <location filename="../src/afm/ui/import_wizard.py" line="1020"/>
+        <source>Se importarán %n duplicado(s) marcado(s).</source>
+        <translation>
+            <numerusform>%n ticked duplicate will be imported.</numerusform>
+            <numerusform>%n ticked duplicates will be imported.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/import_wizard.py" line="971"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1021"/>
+        <source>Se omitirán %n duplicado(s).</source>
+        <translation>
+            <numerusform>%n duplicate will be skipped.</numerusform>
+            <numerusform>%n duplicates will be skipped.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/import_wizard.py" line="1023"/>
         <source>Se omitirán %n fila(s) con error.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1830,90 +1838,158 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="974"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1026"/>
         <source>No hay movimientos nuevos que importar.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="976"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1028"/>
         <source>Este archivo ya se importó antes en esta cuenta.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="985"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="1037"/>
         <source>Importando…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
+    <name>DuplicatesDialog</name>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="39"/>
+        <source>Movimientos duplicados</source>
+        <translation>Duplicate transactions</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="43"/>
+        <source>Estos movimientos ya están en la cuenta. Marca los que quieras importar otra vez.</source>
+        <translation>These transactions are already in the account. Tick the ones you want to import again.</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="48"/>
+        <source>Importar</source>
+        <translation type="unfinished">Import</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="48"/>
+        <source>Fecha</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="48"/>
+        <source>Importe</source>
+        <translation>Amount</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="49"/>
+        <source>Concepto</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="49"/>
+        <source>Ya existe</source>
+        <translation>Already exists</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="62"/>
+        <source>Marcar todos</source>
+        <translation type="unfinished">Check all</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="63"/>
+        <source>Desmarcar todos</source>
+        <translation type="unfinished">Uncheck all</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="68"/>
+        <source>Aplicar</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="69"/>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="114"/>
+        <source>Importado el {} desde «{}»</source>
+        <translation>Imported on {} from “{}”</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/duplicates_dialog.py" line="155"/>
+        <source>{} de {} marcados para importar</source>
+        <translation>{} of {} ticked to import</translation>
+    </message>
+</context>
+<context>
     <name>FilePage</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="208"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="209"/>
         <source>Archivo y cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="209"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="210"/>
         <source>Elige el extracto del banco (.xlsx, .xls, .csv o .html) y la cuenta a la que pertenece.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="215"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="216"/>
         <source>Ruta del archivo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="216"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="217"/>
         <source>Examinar…</source>
         <translation>Browse…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="218"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="219"/>
         <source>Nueva cuenta…</source>
         <translation>New account…</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="231"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="232"/>
         <source>Archivo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="234"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="235"/>
         <source>Cuenta</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="283"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="284"/>
         <source>Elegir extracto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="284"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="285"/>
         <source>Extractos ({});;Todos los archivos (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="304"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="305"/>
         <source>Leyendo el archivo…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="315"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="316"/>
         <source>El archivo no contiene datos.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="317"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="318"/>
         <source>Archivo leído: {} filas.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="326"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="327"/>
         <source>No se ha podido leer el archivo: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="331"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="332"/>
         <source>no existe el archivo</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1921,32 +1997,32 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>ImportWizard</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="124"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="125"/>
         <source>Importar movimientos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="146"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="147"/>
         <source>Siguiente &gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="147"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="148"/>
         <source>&lt; Atrás</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="148"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="149"/>
         <source>Cancelar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="149"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="150"/>
         <source>Importar</source>
         <translation type="unfinished">Import</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="200"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="201"/>
         <source>No se ha podido importar: {}</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1972,7 +2048,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="42"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="42"/>
@@ -2150,77 +2226,77 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>MappingPage</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="421"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="422"/>
         <source>Columnas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="422"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="423"/>
         <source>Indica qué es cada columna. El color indica la confianza de la propuesta: verde, ámbar o rojo.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="446"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="447"/>
         <source>Nombre del banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="447"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="448"/>
         <source>Guardar como perfil</source>
         <translation>Save as profile</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="450"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="451"/>
         <source>Perfil de banco</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="495"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="496"/>
         <source>Analizando el archivo…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="508"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="509"/>
         <source>Se ha reconocido el perfil «{}».</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="515"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="516"/>
         <source>No se ha podido analizar el archivo: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="524"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="525"/>
         <source>(propuesta automática)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="572"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="573"/>
         <source>(sin asignar)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="670"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="671"/>
         <source>Confianza: {} %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="694"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="695"/>
         <source>La propuesta tiene poca confianza: revisa las columnas.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="714"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="715"/>
         <source>Guardar perfil</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="715"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="716"/>
         <source>Ya existe el perfil «{}». ¿Quieres actualizarlo con estas columnas?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="732"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="733"/>
         <source>Perfil «{}» guardado.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2236,62 +2312,67 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>PreviewModel</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="765"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="766"/>
         <source>Estado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="765"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="766"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="765"/>
-        <source>Importe</source>
-        <translation type="unfinished"></translation>
+        <translation>Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="766"/>
+        <source>Importe</source>
+        <translation>Amount</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/import_wizard.py" line="767"/>
         <source>Concepto original</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="766"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="767"/>
         <source>Concepto (reglas)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="767"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="768"/>
         <source>Categoría (reglas)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="767"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="768"/>
         <source>Etiquetas (reglas)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="768"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="769"/>
         <source>Notas (reglas)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="768"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="769"/>
         <source>Errores</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="778"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="780"/>
+        <source>Duplicado (se importará)</source>
+        <translation>Duplicate (will be imported)</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/import_wizard.py" line="781"/>
         <source>Nuevo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="778"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="781"/>
         <source>Duplicado</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="779"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="782"/>
         <source>Con error</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2299,37 +2380,51 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>PreviewPage</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="836"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="845"/>
         <source>Vista previa</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="837"/>
-        <source>Así quedarán los movimientos. Los duplicados no se importarán.</source>
-        <translation type="unfinished"></translation>
+        <location filename="../src/afm/ui/import_wizard.py" line="847"/>
+        <source>Así quedarán los movimientos. Los duplicados no se importan salvo que los marques.</source>
+        <translation>This is how the transactions will look. Duplicates are not imported unless you tick them.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="870"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="865"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="930"/>
+        <source>Revisar duplicados ({})…</source>
+        <translation>Review duplicates ({})…</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/import_wizard.py" line="890"/>
         <source>Calculando la vista previa…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="901"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="921"/>
         <source>No se ha podido calcular la vista previa: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="914"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="938"/>
         <source>Total: {} · Nuevos: {} · Duplicados: {} · Con error: {}</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="917"/>
-        <source>Entradas nuevas: {} · Salidas nuevas: {}</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/import_wizard.py" line="940"/>
+        <source>Se importarán %n duplicado(s) marcado(s).</source>
+        <translation>
+            <numerusform>%n ticked duplicate will be imported.</numerusform>
+            <numerusform>%n ticked duplicates will be imported.</numerusform>
+        </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="923"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="943"/>
+        <source>Entradas a importar: {} · Salidas a importar: {}</source>
+        <translation>Income to import: {} · Expenses to import: {}</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/import_wizard.py" line="949"/>
         <source>Este archivo ya se importó antes en esta cuenta (el {}).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2374,7 +2469,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
@@ -2384,12 +2479,12 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
         <source>Concepto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Description</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="214"/>
         <source>Importe</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Amount</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="215"/>
@@ -2500,7 +2595,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/rule_dialog.py" line="87"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/rule_dialog.py" line="87"/>
@@ -2540,7 +2635,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/rule_dialog.py" line="107"/>
         <source>Cancelar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/rule_dialog.py" line="133"/>
@@ -2656,7 +2751,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/dialogs/rule_editor.py" line="268"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/dialogs/rule_editor.py" line="268"/>
@@ -2686,7 +2781,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/dialogs/rule_editor.py" line="283"/>
         <source>Cancelar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/dialogs/rule_editor.py" line="332"/>
@@ -2893,22 +2988,22 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>SheetPage</name>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="351"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="352"/>
         <source>Hoja</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="352"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="353"/>
         <source>El libro tiene varias hojas: elige la de los movimientos.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="393"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="394"/>
         <source>La hoja «{}» está vacía.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/import_wizard.py" line="401"/>
+        <location filename="../src/afm/ui/import_wizard.py" line="402"/>
         <source>No se ha podido leer la hoja: {}</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2948,17 +3043,17 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="239"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="239"/>
         <source>Concepto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Description</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="239"/>
         <source>Importe</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Amount</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="239"/>
@@ -3086,7 +3181,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
         <source>Fecha</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Date</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
@@ -3096,7 +3191,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
         <source>Concepto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Description</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="136"/>
@@ -3111,7 +3206,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
         <source>Importe</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Amount</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="137"/>
@@ -3291,7 +3386,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="743"/>
         <source>Concepto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Description</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="744"/>
@@ -3379,7 +3474,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="59"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="34"/>
         <source>Cancelar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cancel</translation>
     </message>
 </context>
 </TS>
