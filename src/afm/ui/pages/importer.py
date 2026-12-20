@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -21,6 +20,7 @@ from afm.importing import pipeline
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.import_wizard import ImportWizard
+from afm.ui.widgets.buttons import make_button, page_header
 
 ID_ROLE = Qt.UserRole
 
@@ -32,14 +32,10 @@ class ImporterPage(QWidget):
         self._db_path = db_path
         self.wizard: ImportWizard | None = None
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "file-down")
 
-        self.import_button = QPushButton(self.tr("Importar extracto…"))
-        self.undo_button = QPushButton(self.tr("Deshacer importación"))
+        self.import_button = make_button(self.tr("Importar extracto…"), "file-input", role="primary")
+        self.undo_button = make_button(self.tr("Deshacer importación"), "undo-2", role="danger")
         self.status = QLabel()
         self.history = QTableWidget(0, 6)
         self.history.setHorizontalHeaderLabels([

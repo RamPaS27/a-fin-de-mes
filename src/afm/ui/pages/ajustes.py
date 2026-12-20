@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -34,6 +33,7 @@ from afm.ui.theme import (
     saved_theme_key,
     theme_display_name,
 )
+from afm.ui.widgets.buttons import make_button, page_header
 
 
 def available_languages() -> list[tuple[str, str]]:
@@ -64,11 +64,7 @@ class AjustesPage(QWidget):
         self.title = self.tr("Ajustes")
         self._db_path = db_path
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "settings")
 
         # ---- datos
         self.path_label = QLabel()
@@ -76,10 +72,10 @@ class AjustesPage(QWidget):
         self.path_label.setTextInteractionFlags(self.path_label.textInteractionFlags()
                                                 | self.path_label.textInteractionFlags().TextSelectableByMouse)
         self.portable_label = QLabel()
-        self.open_folder_button = QPushButton(self.tr("Abrir carpeta"))
-        self.export_db_button = QPushButton(self.tr("Exportar base de datos…"))
-        self.import_db_button = QPushButton(self.tr("Importar base de datos…"))
-        self.export_tx_button = QPushButton(self.tr("Exportar movimientos…"))
+        self.open_folder_button = make_button(self.tr("Abrir carpeta"), "folder-open")
+        self.export_db_button = make_button(self.tr("Exportar base de datos…"), "download")
+        self.import_db_button = make_button(self.tr("Importar base de datos…"), "upload", role="danger")
+        self.export_tx_button = make_button(self.tr("Exportar movimientos…"), "file-spreadsheet")
         self.status_label = QLabel()
         self.status_label.setWordWrap(True)
 
@@ -96,8 +92,8 @@ class AjustesPage(QWidget):
 
         # ---- copias
         self.backups_list = QListWidget()
-        self.restore_button = QPushButton(self.tr("Restaurar"))
-        self.open_backups_button = QPushButton(self.tr("Abrir carpeta de copias"))
+        self.restore_button = make_button(self.tr("Restaurar"), "history", role="danger")
+        self.open_backups_button = make_button(self.tr("Abrir carpeta de copias"), "folder-open")
         self.keep_spin = QSpinBox()
         self.keep_spin.setRange(1, 1000)
         backups_box = QGroupBox(self.tr("Copias de seguridad"))

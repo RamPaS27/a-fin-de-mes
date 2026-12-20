@@ -128,7 +128,7 @@ def test_stylesheet_uses_narrow_selectors():
     assert selectors  # nada de «QWidget {…}», «* {…}» ni «QLabel {…}»
     for sel in selectors:
         assert sel.split("::")[0].split(":")[0].split("[")[0].split("#")[0] in (
-            "QPushButton", "QListWidget", "QGroupBox"), sel
+            "QPushButton", "QListWidget", "QGroupBox", "QFrame"), sel
 
 
 def test_apply_theme_does_not_override_inline_stylesheets(app, qtbot):

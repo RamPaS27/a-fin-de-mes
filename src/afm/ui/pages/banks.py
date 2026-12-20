@@ -8,10 +8,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
-    QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -21,6 +19,7 @@ from afm.importing import pipeline
 from afm.ui import messages
 from afm.ui.bank_dialogs import AccountDialog, ProfileDialog
 from afm.ui.dbaccess import open_db
+from afm.ui.widgets.buttons import make_button, page_header
 
 ID_ROLE = Qt.UserRole
 
@@ -28,12 +27,12 @@ ID_ROLE = Qt.UserRole
 class _ListPanel(QGroupBox):
     """Lista con los botones Añadir, Editar y Borrar."""
 
-    def __init__(self, title: str) -> None:
+    def __init__(self, title: str, *, primary_add: bool = False) -> None:
         super().__init__(title)
         self.list = QListWidget()
-        self.add_button = QPushButton(self.tr("Añadir…"))
-        self.edit_button = QPushButton(self.tr("Editar…"))
-        self.delete_button = QPushButton(self.tr("Borrar"))
+        self.add_button = make_button(self.tr("Añadir…"), "plus", role="primary" if primary_add else "normal")
+        self.edit_button = make_button(self.tr("Editar…"), "pencil")
+        self.delete_button = make_button(self.tr("Borrar"), "trash-2", role="danger")
         buttons = QHBoxLayout()
         for b in (self.add_button, self.edit_button, self.delete_button):
             buttons.addWidget(b)
@@ -70,13 +69,9 @@ class BanksPage(QWidget):
         self.title = self.tr("Bancos")
         self._db_path = db_path
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "landmark")
 
-        self.profiles = _ListPanel(self.tr("Perfiles de banco"))
+        self.profiles = _ListPanel(self.tr("Perfiles de banco"), primary_add=True)
         self.accounts = _ListPanel(self.tr("Cuentas"))
         self.profiles.add_button.clicked.connect(self.add_profile)
         self.profiles.edit_button.clicked.connect(self.edit_profile)

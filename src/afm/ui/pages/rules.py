@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -23,6 +22,7 @@ from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.dialogs.rule_editor import RuleEditorDialog
 from afm.ui.rule_text import Names, summarize_rule
+from afm.ui.widgets.buttons import make_button, page_header
 
 ID_ROLE = Qt.UserRole
 
@@ -37,11 +37,7 @@ class RulesPage(QWidget):
         self._rules: dict[int, Rule] = {}
         self._loading = False
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "wand-sparkles")
 
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
@@ -50,12 +46,12 @@ class RulesPage(QWidget):
         self.list.setAlternatingRowColors(True)
         self.list.setWordWrap(True)
 
-        self.new_button = QPushButton(self.tr("Nueva regla…"))
-        self.edit_button = QPushButton(self.tr("Editar…"))
-        self.up_button = QPushButton(self.tr("Subir"))
-        self.down_button = QPushButton(self.tr("Bajar"))
-        self.delete_button = QPushButton(self.tr("Borrar"))
-        self.recompute_button = QPushButton(self.tr("Recalcular todas las reglas"))
+        self.new_button = make_button(self.tr("Nueva regla…"), "plus", role="primary")
+        self.edit_button = make_button(self.tr("Editar…"), "pencil")
+        self.up_button = make_button(self.tr("Subir"), "arrow-up")
+        self.down_button = make_button(self.tr("Bajar"), "arrow-down")
+        self.delete_button = make_button(self.tr("Borrar"), "trash-2", role="danger")
+        self.recompute_button = make_button(self.tr("Recalcular todas las reglas"), "refresh-cw")
         self.status_label = QLabel()
         self._selection_buttons = [self.edit_button, self.up_button, self.down_button,
                                    self.delete_button]

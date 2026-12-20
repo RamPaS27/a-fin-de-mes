@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QProgressBar,
-    QPushButton,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -48,6 +47,7 @@ from afm.ui.mapping_widgets import (
     confidence_level,
     role_text,
 )
+from afm.ui.widgets.buttons import make_button
 from afm.ui.workers import TaskRunner, is_large
 
 PAGE_FILE, PAGE_SHEET, PAGE_MAPPING, PAGE_PREVIEW, PAGE_CONFIRM = range(5)
@@ -205,9 +205,9 @@ class FilePage(QWizardPage):
 
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText(self.tr("Ruta del archivo"))
-        self.browse_button = QPushButton(self.tr("Examinar…"))
+        self.browse_button = make_button(self.tr("Examinar…"), "folder-search")
         self.account_combo = QComboBox()
-        self.new_account_button = QPushButton(self.tr("Nueva cuenta…"))
+        self.new_account_button = make_button(self.tr("Nueva cuenta…"), "plus")
         self.status = _status_label()
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -436,7 +436,7 @@ class MappingPage(QWizardPage):
         self.status = _status_label()
         self.save_name_edit = QLineEdit()
         self.save_name_edit.setPlaceholderText(self.tr("Nombre del banco"))
-        self.save_button = QPushButton(self.tr("Guardar como perfil"))
+        self.save_button = make_button(self.tr("Guardar como perfil"), "save")
 
         top = QHBoxLayout()
         top.addWidget(QLabel(self.tr("Perfil de banco")))

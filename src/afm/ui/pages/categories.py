@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
     QHBoxLayout,
-    QLabel,
     QPushButton,
     QTabWidget,
     QTreeWidget,
@@ -34,6 +33,7 @@ from afm.ui.taxonomy_dialogs import (
     nature_label,
 )
 from afm.ui.widgets import color as color_widgets
+from afm.ui.widgets.buttons import make_button, page_header
 from afm.ui.widgets.color import ColorLabel
 
 ID_ROLE = Qt.UserRole
@@ -69,23 +69,19 @@ class CategoriasPage(QWidget):
         self._cat_usage: dict[int, taxonomy.Usage] = {}
         self._tag_usage: dict[int, taxonomy.Usage] = {}
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "tags")
 
         # --- categorías
         self.category_tree = _tree([self.tr("Nombre"), self.tr("Tipo"), self.tr("Color"),
                                     self.tr("Movimientos")])
-        self.new_category_button = QPushButton(self.tr("Nueva"))
-        self.new_subcategory_button = QPushButton(self.tr("Nueva subcategoría"))
-        self.edit_category_button = QPushButton(self.tr("Editar…"))
-        self.archive_category_button = QPushButton(self.tr("Archivar"))
-        self.merge_category_button = QPushButton(self.tr("Fusionar…"))
-        self.delete_category_button = QPushButton(self.tr("Borrar"))
-        self.view_category_button = QPushButton(self.tr("Ver movimientos"))
-        self.find_category_button = QPushButton(self.tr("Buscar movimientos parecidos…"))
+        self.new_category_button = make_button(self.tr("Nueva"), "plus", role="primary")
+        self.new_subcategory_button = make_button(self.tr("Nueva subcategoría"), "list-plus")
+        self.edit_category_button = make_button(self.tr("Editar…"), "pencil")
+        self.archive_category_button = make_button(self.tr("Archivar"), "archive")
+        self.merge_category_button = make_button(self.tr("Fusionar…"), "merge")
+        self.delete_category_button = make_button(self.tr("Borrar"), "trash-2", role="danger")
+        self.view_category_button = make_button(self.tr("Ver movimientos"), "eye")
+        self.find_category_button = make_button(self.tr("Buscar movimientos parecidos…"), "search")
         self._category_selection_buttons = [
             self.new_subcategory_button, self.edit_category_button, self.archive_category_button,
             self.merge_category_button, self.delete_category_button, self.view_category_button,
@@ -97,13 +93,13 @@ class CategoriasPage(QWidget):
 
         # --- etiquetas
         self.tag_tree = _tree([self.tr("Nombre"), self.tr("Color"), self.tr("Usos")])
-        self.new_tag_button = QPushButton(self.tr("Nueva"))
-        self.rename_tag_button = QPushButton(self.tr("Renombrar…"))
-        self.color_tag_button = QPushButton(self.tr("Cambiar color…"))
-        self.merge_tag_button = QPushButton(self.tr("Fusionar…"))
-        self.delete_tag_button = QPushButton(self.tr("Borrar"))
-        self.view_tag_button = QPushButton(self.tr("Ver movimientos"))
-        self.find_tag_button = QPushButton(self.tr("Buscar movimientos parecidos…"))
+        self.new_tag_button = make_button(self.tr("Nueva"), "plus", role="primary")
+        self.rename_tag_button = make_button(self.tr("Renombrar…"), "text-cursor-input")
+        self.color_tag_button = make_button(self.tr("Cambiar color…"), "paintbrush")
+        self.merge_tag_button = make_button(self.tr("Fusionar…"), "merge")
+        self.delete_tag_button = make_button(self.tr("Borrar"), "trash-2", role="danger")
+        self.view_tag_button = make_button(self.tr("Ver movimientos"), "eye")
+        self.find_tag_button = make_button(self.tr("Buscar movimientos parecidos…"), "search")
         self._tag_selection_buttons = [
             self.rename_tag_button, self.color_tag_button, self.merge_tag_button,
             self.delete_tag_button, self.view_tag_button, self.find_tag_button]
@@ -144,18 +140,17 @@ class CategoriasPage(QWidget):
     def _tab(self, tree: QTreeWidget, buttons: list[QPushButton], extra: list[QPushButton]
              ) -> QWidget:
         tab = QWidget()
-        row = QHBoxLayout()
+        column = QVBoxLayout()
+        column.setSpacing(8)
         for b in buttons:
-            row.addWidget(b)
-        row.addStretch(1)
-        row2 = QHBoxLayout()
+            column.addWidget(b)
+        column.addSpacing(12)
         for b in extra:
-            row2.addWidget(b)
-        row2.addStretch(1)
-        layout = QVBoxLayout(tab)
-        layout.addLayout(row)
+            column.addWidget(b)
+        column.addStretch(1)
+        layout = QHBoxLayout(tab)
         layout.addWidget(tree, 1)
-        layout.addLayout(row2)
+        layout.addLayout(column)
         return tab
 
     # ------------------------------------------------------------- carga

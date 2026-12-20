@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMenu,
-    QPushButton,
     QScrollArea,
     QSpinBox,
     QSplitter,
@@ -93,7 +92,8 @@ from afm.ui.charts import (
     month_title,
 )
 from afm.ui.dbaccess import open_db
-from afm.ui.icons import color_dot_icon
+from afm.ui.icons import color_dot_icon, icon
+from afm.ui.widgets.buttons import make_button, page_header
 
 ALL_CATEGORIES = "all"  # dato del selector de categoría de «Tendencias»
 UNCATEGORIZED = "none"
@@ -304,19 +304,15 @@ class AnalysisPage(QWidget):
         self._theme = ChartTheme.from_palette(self.palette())
         self._recurring: list[RecurringCharge] = []
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "chart-pie")
 
         # --- selector común
         t = self._today()
         self.prev_button = QToolButton()
-        self.prev_button.setText("◀")
+        self.prev_button.setIcon(icon("chevron-left"))
         self.prev_button.setToolTip(self.tr("Mes anterior"))
         self.next_button = QToolButton()
-        self.next_button.setText("▶")
+        self.next_button.setIcon(icon("chevron-right"))
         self.next_button.setToolTip(self.tr("Mes siguiente"))
         self.month_combo = QComboBox()
         for m in range(1, 13):
@@ -437,7 +433,7 @@ class AnalysisPage(QWidget):
         for c in (self.income_card, self.expenses_card, self.savings_card, self.rate_card):
             cards.addWidget(c)
 
-        self.export_button = QPushButton(self.tr("Exportar cierre a Excel"))
+        self.export_button = make_button(self.tr("Exportar cierre a Excel"), "file-spreadsheet", role="primary")
         self.export_status = QLabel()
         self.export_button.clicked.connect(self.export_close)
         top = QHBoxLayout()
@@ -493,7 +489,7 @@ class AnalysisPage(QWidget):
         self.recurring_total_label = QLabel()
         self.recurring_total_label.setTextFormat(Qt.RichText)
         self.show_excluded_check = QCheckBox(self.tr("Mostrar los marcados como no recurrentes"))
-        self.mark_button = QPushButton(self.tr("Marcar como no recurrente"))
+        self.mark_button = make_button(self.tr("Marcar como no recurrente"), "x")
         self.mark_button.setEnabled(False)
         self.recurring_table = _table(
             [self.tr("Concepto"), self.tr("Periodicidad"), self.tr("Importe"),

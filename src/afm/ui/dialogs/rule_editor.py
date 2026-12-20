@@ -32,6 +32,7 @@ from afm.rules import engine
 from afm.ui.dbaccess import open_db
 from afm.ui.rule_text import field_label, op_label
 from afm.ui.transaction_dialogs import NO_CATEGORY, TagsDialog, fill_category_combo
+from afm.ui.widgets.buttons import make_button
 
 CHANGE_DELAY_MS = 200
 NUMERIC_FIELDS = ("amount", "op_date_day")
@@ -79,7 +80,7 @@ class ConditionRow(QWidget):
         for aid, name in accounts:
             self.account_combo.addItem(name, aid)
         self.case_check = QCheckBox(self.tr("Mayúsculas"))
-        self.remove_button = QPushButton(self.tr("Quitar"))
+        self.remove_button = make_button(self.tr("Quitar"), "x")
         self.remove_button.setToolTip(self.tr("Quitar esta condición"))
 
         layout = QHBoxLayout(self)
@@ -216,7 +217,7 @@ class RuleEditorDialog(QDialog):
         # --- condiciones
         self.conditions_box = QGroupBox(self.tr("Condiciones"))
         self.rows_layout = QVBoxLayout()
-        self.add_condition_button = QPushButton(self.tr("Añadir condición"))
+        self.add_condition_button = make_button(self.tr("Añadir condición"), "list-plus")
         box_layout = QVBoxLayout(self.conditions_box)
         box_layout.addLayout(self.rows_layout)
         box_layout.addWidget(self.add_condition_button, 0, Qt.AlignLeft)
@@ -259,7 +260,7 @@ class RuleEditorDialog(QDialog):
 
         # --- vista previa
         self.preview_box = QGroupBox(self.tr("Vista previa"))
-        self.preview_button = QPushButton(self.tr("Ver movimientos afectados"))
+        self.preview_button = make_button(self.tr("Ver movimientos afectados"), "eye")
         self.preview_label = QLabel()
         self.preview = QTableWidget(0, 5)
         self.preview.setHorizontalHeaderLabels([

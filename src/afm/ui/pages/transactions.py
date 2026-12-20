@@ -65,6 +65,7 @@ from afm.ui.transaction_dialogs import (
     TagsDialog,
     fill_category_combo,
 )
+from afm.ui.widgets.buttons import page_header
 
 _ROOT = QModelIndex()
 TX_ROLE = Qt.UserRole + 1  # el `Transaction` completo de la fila
@@ -472,11 +473,7 @@ class TransactionsPage(QWidget):
         self._today = today
         self._building = True
 
-        heading = QLabel(self.title)
-        font = heading.font()
-        font.setPointSize(font.pointSize() + 6)
-        font.setBold(True)
-        heading.setFont(font)
+        heading = page_header(self.title, "list")
 
         self.model = TransactionsModel(db_path, self, page_size)
         self.model.reload_reference()

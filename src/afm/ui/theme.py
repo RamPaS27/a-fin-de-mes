@@ -259,10 +259,13 @@ QPushButton[role="danger"]:disabled {{
     color: {disabled_fg};
     border: 1px solid {mix(t.border, t.window, 0.5)};
 }}
+QFrame#side_panel {{
+    background-color: {t.sidebar};
+    border-right: 1px solid {t.border};
+}}
 QListWidget#sidebar {{
     background-color: {t.sidebar};
     border: none;
-    border-right: 1px solid {t.border};
     outline: 0;
     padding: 6px;
 }}

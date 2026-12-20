@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -31,6 +30,7 @@ from afm.rules import engine
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.icons import color_dot_icon
+from afm.ui.widgets.buttons import make_button
 from afm.ui.widgets.color import DEFAULT_COLOR, ColorPickerButton
 
 ID_ROLE = Qt.UserRole
@@ -225,7 +225,7 @@ class SimilarSearchDialog(QDialog):
             self.tr("Texto o expresión regular que debe tener el concepto original"))
         self.regex_check = QCheckBox(self.tr("Expresión regular"))
         self.case_check = QCheckBox(self.tr("Distinguir mayúsculas"))
-        self.search_button = QPushButton(self.tr("Buscar"))
+        self.search_button = make_button(self.tr("Buscar"), "search")
         self.search_button.setDefault(True)
         self.error_label = QLabel()
         self.error_label.setStyleSheet("color: #B00020;")
@@ -241,8 +241,8 @@ class SimilarSearchDialog(QDialog):
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.all_button = QPushButton(self.tr("Marcar todos"))
-        self.none_button = QPushButton(self.tr("Desmarcar todos"))
+        self.all_button = make_button(self.tr("Marcar todos"), "square-check")
+        self.none_button = make_button(self.tr("Desmarcar todos"), "square")
         self.rule_check = QCheckBox(self.tr("Crear una regla para los movimientos futuros "
                                             "con este texto"))
 
