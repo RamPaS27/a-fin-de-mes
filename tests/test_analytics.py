@@ -11,11 +11,13 @@ import pytest
 
 from afm.analytics import (
     category_averages,
+    category_trends,
     detect_anomalies,
     detect_recurring,
     exclude_recurring,
     export_month_close,
     include_recurring,
+    linear_trend,
     list_recurring_exclusions,
     month_close_report,
     month_summary,
@@ -386,3 +388,91 @@ def test_export_month_close_workbook(conn, book, tmp_path):
     assert "Televisor MediaMarkt".upper() in {str(c).upper() for c in cells if c}
     solo_ahorro = export_month_close(conn, 2026, 12, tmp_path / "b.xlsx", [book.acc2.id])
     assert load_workbook(solo_ahorro)["Movimientos"].max_row == 1 + 2  # traspaso recibido y seguro
+
+
+# ---------------------------------------------------------------- tendencias
+def _own_book(conn, plan, extra_months=0):
+    """plan: {categoría: {YYYY-MM: céntimos}}; devuelve el Book (cuenta 1)."""
+    b = Book(conn)
+    for name in plan:
+        if not services.get_category_by_name(conn, name):
+            services.create_category(conn, name, color="#123456", nature="necesario")
+    for name, by_month in plan.items():
+        for m, cents in by_month.items():
+            b.add(f"{m}-10", -cents, f"GASTO {name} {m}", name)
+    return b
+
+
+def _months(first, n):
+    y, m = map(int, first.split("-"))
+    return [f"{y + (m - 1 + i) // 12:04d}-{(m - 1 + i) % 12 + 1:02d}" for i in range(n)]
+
+
+def test_linear_trend():
+    from fractions import Fraction
+    assert linear_trend([100, 200, 300]) == (Fraction(100), Fraction(100))
+    assert linear_trend([]) == (0, 0)
+    assert linear_trend([7]) == (0, 7)
+
+
+def test_category_trends_synthetic(conn, book):
+    res = category_trends(conn, "2026-01-01", "2026-12-31")
+    assert len(res.months) == 12 and res.recent_months == ["2026-10", "2026-11", "2026-12"]
+    assert res.previous_months == res.months[:9]
+    dep = next(c for c in res.categories if c.name == "Deporte")
+    assert (dep.trend.recent_avg_cents, dep.trend.previous_avg_cents) == (1500, 1500)
+    assert dep.trend.direction == "estable" and dep.nature == "prescindible"
+    assert "Transferencias" not in {c.name for c in res.categories}
+    assert any(c.category_id is None for c in res.categories)  # «Sin categoría»
+
+
+def test_category_trends_directions_and_order(conn):
+    ms = _months("2026-01", 12)
+    plan = {
+        "Restaurantes": {m: 5000 for m in ms[:9]} | {ms[9]: 12000, ms[10]: 13000, ms[11]: 14000},
+        "Ocio": {m: 20000 for m in ms[:9]} | {m: 10000 for m in ms[9:]},
+        "Gafas": {ms[10]: 30000, ms[11]: 30000},
+    }
+    _own_book(conn, plan)
+    res = category_trends(conn, "2026-01-01", "2026-12-31")
+    by = {c.name: c.trend for c in res.categories}
+    assert by["Restaurantes"].direction == "sube" and by["Restaurantes"].diff_cents == 8000
+    assert by["Ocio"].direction == "baja" and by["Ocio"].change == -0.5
+    assert by["Gafas"].direction == "nueva" and by["Gafas"].change is None
+    assert by["Restaurantes"].slope_cents > 0 > by["Ocio"].slope_cents
+    assert [c.name for c in res.categories] == ["Gafas", "Restaurantes", "Ocio"]
+
+
+def test_category_trends_previous_starts_at_first_movement(conn):
+    ms = _months("2025-11", 14)
+    _own_book(conn, {"Comida": {m: 1000 for m in ms}})
+    res = category_trends(conn, "2025-01-01", "2026-12-31")
+    assert len(res.months) == 24
+    assert res.previous_months == _months("2025-11", 11)  # hasta 2026-09
+    assert res.previous_months[0] == "2025-11"
+    assert res.categories[0].trend.previous_avg_cents == 1000
+
+
+def test_category_trends_accounts_and_totals(conn, book):
+    res = category_trends(conn, "2026-01-01", "2026-12-31", [book.acc2.id])
+    assert {c.name for c in res.categories} == {"Vivienda"}
+    assert res.categories[0].values_cents == [2500] * 12
+    assert category_trends(conn, "2026-01-01", "2026-12-31", []).categories == []
+
+    res = category_trends(conn, "2026-01-01", "2026-12-31")
+    sav = [t.savings_cents for t in monthly_totals(conn, "2026-01-01", "2026-12-31")]
+    assert res.savings.recent_avg_cents == round(sum(sav[-3:]) / 3)
+    assert res.savings.previous_avg_cents == round(sum(sav[:9]) / 9)
+    tot = monthly_totals(conn, "2026-01-01", "2026-12-31")
+    assert res.savings_rate_recent == pytest.approx(
+        sum(t.savings_cents for t in tot[-3:]) / sum(t.income_cents for t in tot[-3:]))
+    assert res.income.recent_avg_cents == 200000
+
+
+def test_category_trends_no_history(conn, book):
+    res = category_trends(conn, "2026-10-01", "2026-12-31")
+    assert res.previous_months == [] and res.savings_rate_previous is None
+    assert res.savings.direction is None and res.savings.diff_cents is None
+    assert all(c.trend.direction is None for c in res.categories)
+    res = category_trends(conn, "2026-12-01", "2026-12-31", recientes=5)
+    assert res.recent_months == ["2026-12"] and res.savings.direction is None
