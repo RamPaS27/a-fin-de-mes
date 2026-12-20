@@ -18,6 +18,7 @@ from afm.ui.import_wizard import (
     PAGE_PREVIEW,
     ImportWizard,
 )
+from afm.ui.theme import confidence_background, current_theme
 from tests.ui_helpers import (
     MOVEMENTS,
     click,
@@ -90,7 +91,7 @@ def test_full_flow(qtbot, make_wizard, conn, account, tmp_path):
     # la fila 0 de la tabla son los desplegables; los datos empiezan en la 1
     assert page.table.rowCount() == 1 + 6  # título, cabecera y 4 movimientos (sin filas vacías)
     assert page.table.item(2, 0).font().bold()  # fila de cabecera resaltada
-    assert page.table.item(2, 0).background().color().name().lower() == "#bbd7f5"
+    assert page.table.item(2, 0).background().color().name().lower() == current_theme().selection_soft.lower()
     assert not page.table.item(3, 0).font().bold()
 
     # 4. vista previa
@@ -278,9 +279,9 @@ def test_confidence_colors(qtbot, make_wizard, account, tmp_path):
     page._refresh_colors()
     assert [c.property("confidenceLevel") for c in page.role_combos] == [
         "high", "medium", "low", "none"]
-    assert "#C8E6C9" in page.role_combos[0].styleSheet()
-    assert "#FFE0A3" in page.role_combos[1].styleSheet()
-    assert "#F4B6B6" in page.role_combos[2].styleSheet()
+    assert confidence_background("high") in page.role_combos[0].styleSheet()
+    assert confidence_background("medium") in page.role_combos[1].styleSheet()
+    assert confidence_background("low") in page.role_combos[2].styleSheet()
     assert page.role_combos[3].styleSheet() == ""
 
 
@@ -545,3 +546,23 @@ def test_boundary_file_runs_in_ui_thread(qtbot, make_wizard, account, tmp_path, 
     next_page(qtbot, wiz, PAGE_PREVIEW)
     qtbot.waitUntil(wiz.preview_page.isComplete, timeout=20000)
     assert all(main for n, main in thread_log if n != "read")
+
+
+def test_message_and_confidence_follow_theme(qtbot, make_wizard, account, tmp_path):
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from afm.ui.messages import set_message_style
+    from afm.ui.theme import apply_theme
+    app = QApplication.instance()
+    label = QLabel("x")
+    qtbot.addWidget(label)
+    set_message_style(label, "error")
+    wiz = make_wizard()
+    to_mapping(qtbot, wiz, make_xlsx(tmp_path / "e.xlsx"))
+    try:
+        for key in ("dark", "high_contrast", "light"):
+            apply_theme(app, key)
+            assert current_theme().error in label.styleSheet()
+            assert confidence_background("high") in wiz.mapping_page.role_combos[0].styleSheet()
+    finally:
+        apply_theme(app, "light")

@@ -10,6 +10,12 @@ App de escritorio (Python ≥3.11, PySide6 Widgets, SQLite con `sqlite3`) para l
 - La interfaz (`afm/ui`) **nunca ejecuta SQL**. Llama a servicios de `afm/db`, `afm/importing`, `afm/rules` y `afm/analytics`.
 - Páginas en `afm/ui/pages/`, una por módulo; ventana principal en `afm/ui/main_window.py`.
 
+## Interfaz y temas
+- Iconos: `afm.ui.icons.icon("nombre")`, con los SVG de `resources/icons/`.
+- Botones: `afm.ui.widgets.buttons.make_button`. Cabeceras de página: `page_header`.
+- **Nunca colores fijos en la UI**: usa los de `afm.ui.theme.current_theme()` (`error`, `warning`, `success`, `income`, `expense`, `text_secondary`, `selection_soft`…). Para etiquetas de mensaje, `afm.ui.messages.set_message_style(label, "error")`. Lo que guarde colores calculados debe refrescarse con `theme_manager().theme_changed`.
+- Excepciones: colores elegidos por el usuario (categorías, etiquetas) y los de `analytics/`.
+
 ## Traducción
 - Todo texto visible va en español y pasa por traducción.
 - En clases QObject: `self.tr("texto")`. Fuera de ellas: `tr("Contexto", "texto")` de `afm.i18n`.

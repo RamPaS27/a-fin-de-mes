@@ -30,6 +30,7 @@ from afm.rules import engine
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.icons import color_dot_icon
+from afm.ui.messages import set_message_style
 from afm.ui.widgets.buttons import make_button
 from afm.ui.widgets.color import DEFAULT_COLOR, ColorPickerButton
 
@@ -97,7 +98,7 @@ class CategoryEditDialog(QDialog):
             max(self.nature_combo.findData(category.nature if category else "sin_clasificar"), 0))
         self.color_button = ColorPickerButton(category.color if category else DEFAULT_COLOR)
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #B00020;")
+        set_message_style(self.error_label, "error")
         self.error_label.hide()
 
         form = QFormLayout()
@@ -137,7 +138,7 @@ class TagEditDialog(QDialog):
         self.name_edit = QLineEdit(tag.name if tag else "")
         self.color_button = ColorPickerButton(tag.color if tag else DEFAULT_COLOR)
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #B00020;")
+        set_message_style(self.error_label, "error")
         self.error_label.hide()
         form = QFormLayout()
         form.addRow(self.tr("Nombre:"), self.name_edit)
@@ -228,7 +229,7 @@ class SimilarSearchDialog(QDialog):
         self.search_button = make_button(self.tr("Buscar"), "search")
         self.search_button.setDefault(True)
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #B00020;")
+        set_message_style(self.error_label, "error")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
         self.summary_label = QLabel()

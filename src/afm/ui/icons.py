@@ -11,10 +11,38 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 from afm.db import paths
+from afm.ui.theme import current_theme
 
-INCOME_COLOR = "#2E7D32"
-EXPENSE_COLOR = "#C62828"
-MUTED_COLOR = "#757575"
+
+def income_color() -> str:
+    """Color de ingresos del tema vigente."""
+    return current_theme().income
+
+
+def expense_color() -> str:
+    """Color de gastos del tema vigente."""
+    return current_theme().expense
+
+
+def muted_color() -> str:
+    """Color de texto atenuado del tema vigente."""
+    return current_theme().text_secondary
+
+
+def amount_color(cents: int) -> str:
+    """Ingreso, gasto o atenuado (importe cero) según el signo."""
+    return income_color() if cents > 0 else expense_color() if cents < 0 else muted_color()
+
+
+_COMPAT = {"INCOME_COLOR": income_color, "EXPENSE_COLOR": expense_color,
+           "MUTED_COLOR": muted_color}
+
+
+def __getattr__(name: str) -> str:
+    # Compatibilidad: las antiguas constantes devuelven el color del tema en el momento de leerlas.
+    if name in _COMPAT:
+        return _COMPAT[name]()
+    raise AttributeError(name)
 
 
 def contrast_text_color(background: str | QColor) -> QColor:

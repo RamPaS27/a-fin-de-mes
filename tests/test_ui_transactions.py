@@ -29,6 +29,7 @@ from afm.ui.pages.transactions import (
     period_range,
 )
 from afm.ui.rule_dialog import RuleDialog
+from afm.ui.theme import current_theme
 from afm.ui.transaction_dialogs import CategoryDialog, RawRowDialog, TagsDialog
 
 TODAY = date(2024, 11, 15)
@@ -125,9 +126,9 @@ def test_columns_and_formatting(page, data):
     assert m.index(row, COL_AMOUNT).data() == "1.850,00\u00a0€"
     assert m.index(row, COL_BALANCE).data() == "2.850,00\u00a0€"
     assert m.index(m.row_of(ids["cine"]), COL_BALANCE).data() == ""
-    assert m.index(row, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == "#2E7D32"
+    assert m.index(row, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == current_theme().income.upper()
     luz = m.row_of(ids["luz"])
-    assert m.index(luz, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == "#C62828"
+    assert m.index(luz, COL_AMOUNT).data(Qt.ForegroundRole).name().upper() == current_theme().expense.upper()
     assert m.index(luz, COL_CATEGORY).data() == "Sin categoría"
 
 
@@ -241,8 +242,8 @@ def test_bottom_bar_totals(page, data):
     choose(page.period_combo, "Mes anterior")
     assert page.income_label.text() == "Ingresos: 1.850,00\u00a0€"
     assert page.expense_label.text() == "Gastos: -106,45\u00a0€"
-    assert "#2E7D32" in page.income_label.styleSheet()
-    assert "#C62828" in page.expense_label.styleSheet()
+    assert current_theme().income in page.income_label.styleSheet()
+    assert current_theme().expense in page.expense_label.styleSheet()
 
 
 # ------------------------------------------------------------- carga diferida
@@ -636,3 +637,20 @@ def test_main_window_shows_transactions_with_filters(qtbot, db_path, data):
     win.show_transactions(date_from="2024-10-01", date_to="2024-10-31", text="luz")
     assert win.stack.currentIndex() == 0
     assert concepts(win.transactions_page) == ["Recibo luz Iberdrola"]
+
+
+def test_colors_follow_theme_changes(qtbot, page):
+    from PySide6.QtWidgets import QApplication
+
+    from afm.ui.theme import apply_theme
+    app = QApplication.instance()
+    try:
+        for key in ("dark", "sepia", "light"):
+            apply_theme(app, key)
+            theme = current_theme()
+            assert theme.income in page.income_label.styleSheet() or page.income_label.text() == ""
+            row = page.model.row_of(1)
+            color = page.model.index(row, COL_AMOUNT).data(Qt.ForegroundRole)
+            assert color.name().upper() == theme.income.upper()
+    finally:
+        apply_theme(app, "light")

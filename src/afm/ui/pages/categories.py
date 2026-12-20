@@ -22,7 +22,7 @@ from afm.db import services, taxonomy
 from afm.db.models import Category, Tag
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
-from afm.ui.icons import MUTED_COLOR, color_dot_icon
+from afm.ui.icons import color_dot_icon, muted_color
 from afm.ui.taxonomy_dialogs import (
     CATEGORY,
     TAG,
@@ -194,7 +194,7 @@ class CategoriasPage(QWidget):
                 item.setTextAlignment(COL_COUNT, Qt.AlignRight | Qt.AlignVCenter)
                 if c.archived:
                     for col in (COL_NAME, COL_NATURE, COL_COUNT):
-                        item.setForeground(col, QBrush(QColor(MUTED_COLOR)))
+                        item.setForeground(col, QBrush(QColor(muted_color())))
                 tree.setItemWidget(item, COL_COLOR, ColorLabel(c.color, c.color))
                 add(item, c.id)
 

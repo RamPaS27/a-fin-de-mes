@@ -52,6 +52,14 @@ La aplicación detecta Wine y, antes de crear la ventana, fuerza `QT_OPENGL=soft
 
 Problemas conocidos: PySide6 6.4 se cuelga en Wine (usa una versión reciente); los gráficos y el primer arranque pueden ser lentos con dibujado por software; los diálogos de archivo nativos pueden verse distintos. Si falla, usa la ejecución directa en Ubuntu.
 
+## Apariencia
+
+En **Ajustes → Apariencia** se elige el tema: *Sistema* (sigue el modo claro u oscuro del sistema operativo), *Claro*, *Oscuro*, *Sepia*, *Medianoche*, *Bosque* y *Alto contraste*. La elección se guarda y se aplica al instante, sin reiniciar.
+
+Para alternar rápido entre claro y oscuro hay un botón con sol o luna al pie de la barra lateral.
+
+Los iconos son de [Lucide](https://lucide.dev) (licencia ISC; el texto está en `resources/icons/LICENSE-lucide.txt`) y se adaptan a los colores del tema.
+
 ## Tests y lint
 
 ```

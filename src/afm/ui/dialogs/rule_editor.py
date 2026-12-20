@@ -30,6 +30,7 @@ from afm.db.models import Rule
 from afm.i18n import format_date, format_money
 from afm.rules import engine
 from afm.ui.dbaccess import open_db
+from afm.ui.messages import set_message_style
 from afm.ui.rule_text import field_label, op_label
 from afm.ui.transaction_dialogs import NO_CATEGORY, TagsDialog, fill_category_combo
 from afm.ui.widgets.buttons import make_button
@@ -245,7 +246,7 @@ class RuleEditorDialog(QDialog):
 
         # --- errores
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #B00020;")
+        set_message_style(self.error_label, "error")
         self.error_label.setWordWrap(True)
 
         # --- probar

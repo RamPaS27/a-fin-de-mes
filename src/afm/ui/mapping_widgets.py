@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QSpinBox, QWidget
 
 from afm.importing.mapping import LOW_CONFIDENCE, role_label
+from afm.ui.theme import confidence_background
 
 # Formatos de fecha habituales (strptime).
 DATE_FORMATS = ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%Y-%m-%d", "%m/%d/%Y")
@@ -57,7 +58,9 @@ def confidence_level(value: float | None) -> str:
     return "medium" if value >= LOW_CONFIDENCE else "low"
 
 
-CONFIDENCE_COLORS = {"high": "#C8E6C9", "medium": "#FFE0A3", "low": "#F4B6B6"}
+def confidence_color(level: str) -> str:
+    """Fondo del nivel de confianza (`high`, `medium`, `low`) según el tema vigente."""
+    return confidence_background(level)
 
 
 def thousands_for(decimal_sep: str) -> str:

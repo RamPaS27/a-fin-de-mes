@@ -21,7 +21,7 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QAction, QColor, QFontMetrics, QPainter
+from PySide6.QtGui import QAction, QColor, QFontMetrics, QIcon, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -50,14 +50,16 @@ from afm.rules import engine
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
 from afm.ui.icons import (
-    EXPENSE_COLOR,
-    INCOME_COLOR,
-    MUTED_COLOR,
+    amount_color,
     badge_icon,
     color_dot_icon,
     contrast_text_color,
+    expense_color,
+    income_color,
+    muted_color,
 )
 from afm.ui.rule_dialog import RuleDialog
+from afm.ui.theme import current_theme, theme_manager
 from afm.ui.transaction_dialogs import (
     NO_CATEGORY,
     CategoryDialog,
@@ -133,10 +135,25 @@ class TransactionsModel(QAbstractTableModel):
         self._headers = [
             self.tr("Fecha"), self.tr("Cuenta"), self.tr("Concepto"), self.tr("Categoría"),
             self.tr("Etiquetas"), self.tr("Importe"), self.tr("Saldo"), self.tr("Notas")]
+        self._rule_icon = QIcon()
+        self._manual_icon = QIcon()
+        self._build_badges()
+        theme_manager().theme_changed.connect(self._theme_changed)
+
+    def _build_badges(self) -> None:
+        """Insignias del concepto (regla / manual) con los colores accent y warning del tema."""
+        theme = current_theme()
         self._rule_icon = badge_icon(self.tr("R", "inicial de «regla», icono del concepto"),
-                                     "#1565C0")
+                                     theme.accent)
         self._manual_icon = badge_icon(self.tr("M", "inicial de «manual», icono del concepto"),
-                                       "#EF6C00")
+                                       theme.warning)
+
+    def _theme_changed(self, *_args: object) -> None:
+        """Recalcula los colores guardados y repinta todas las celdas."""
+        self._build_badges()
+        if self.rows:
+            self.dataChanged.emit(self.index(0, 0),
+                                  self.index(len(self.rows) - 1, COL_NOTES))
 
     # ------------------------------------------------------------- carga
     def reload_reference(self) -> None:
@@ -320,9 +337,9 @@ class TransactionsModel(QAbstractTableModel):
             return int(Qt.AlignRight | Qt.AlignVCenter)
         if role == Qt.ForegroundRole:
             if col == COL_AMOUNT and tx.amount_cents:
-                return QColor(INCOME_COLOR if tx.amount_cents > 0 else EXPENSE_COLOR)
+                return QColor(income_color() if tx.amount_cents > 0 else expense_color())
             if col == COL_CATEGORY and tx.category_id not in self.category_by_id:
-                return QColor(MUTED_COLOR)
+                return QColor(muted_color())
         return None
 
     def _display(self, tx: Transaction, col: int) -> str:
@@ -477,6 +494,7 @@ class TransactionsPage(QWidget):
 
         self.model = TransactionsModel(db_path, self, page_size)
         self.model.reload_reference()
+        theme_manager().theme_changed.connect(self._theme_changed)
 
         # --- filtros
         t = self._today()
@@ -679,6 +697,9 @@ class TransactionsPage(QWidget):
             self._fill_filter_combos()
             self.reload()
 
+    def _theme_changed(self, *_args: object) -> None:
+        self._update_totals()
+
     # --------------------------------------------------------- totales
     def _update_totals(self) -> None:
         tot = self.model.totals
@@ -689,8 +710,7 @@ class TransactionsPage(QWidget):
         for label, cents in ((self.income_label, tot.income_cents),
                              (self.expense_label, tot.expense_cents),
                              (self.balance_label, tot.balance_cents)):
-            color = INCOME_COLOR if cents > 0 else EXPENSE_COLOR if cents < 0 else MUTED_COLOR
-            label.setStyleSheet(f"font-weight: bold; color: {color};")
+            label.setStyleSheet(f"font-weight: bold; color: {amount_color(cents)};")
 
     def _maybe_fetch_more(self, value: int) -> None:
         bar = self.table.verticalScrollBar()

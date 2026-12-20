@@ -41,20 +41,22 @@ from afm.ui import messages
 from afm.ui.bank_dialogs import AccountDialog
 from afm.ui.dbaccess import open_db
 from afm.ui.mapping_widgets import (
-    CONFIDENCE_COLORS,
     MappingOptions,
     column_letter,
+    confidence_color,
     confidence_level,
     role_text,
 )
+from afm.ui.messages import set_message_style
+from afm.ui.theme import current_theme, theme_manager
 from afm.ui.widgets.buttons import make_button
 from afm.ui.workers import TaskRunner, is_large
 
 PAGE_FILE, PAGE_SHEET, PAGE_MAPPING, PAGE_PREVIEW, PAGE_CONFIRM = range(5)
 MAPPING_PREVIEW_ROWS = 30
 FILE_FILTER_EXTENSIONS = "*.xlsx *.xls *.csv *.html *.htm"
-ERROR_STYLE = "color: #B00020;"
-WARNING_STYLE = "color: #9A6700;"
+ERROR_STYLE = "error"  # tipos de mensaje de `set_message_style`
+WARNING_STYLE = "warning"
 
 
 @dataclass
@@ -93,8 +95,14 @@ def _status_label() -> QLabel:
     return label
 
 
+def _with_alpha(color: str, alpha: int) -> QColor:
+    c = QColor(color)
+    c.setAlpha(alpha)
+    return c
+
+
 def _show(label: QLabel, text: str, style: str = "") -> None:
-    label.setStyleSheet(style)
+    set_message_style(label, style)
     label.setText(text)
     label.setVisible(bool(text))
 
@@ -456,6 +464,11 @@ class MappingPage(QWizardPage):
         self.options.changed.connect(self._options_changed)
         self.save_button.clicked.connect(self.save_profile)
         self.save_name_edit.textChanged.connect(self._refresh_save_button)
+        theme_manager().theme_changed.connect(self._theme_changed)
+
+    def _theme_changed(self, *_args: object) -> None:
+        self._refresh_colors()
+        self._highlight_header()
 
     # --- construcción
     def initializePage(self) -> None:
@@ -652,7 +665,8 @@ class MappingPage(QWizardPage):
                 combo.setToolTip("")
             else:
                 combo.setStyleSheet(
-                    f"QComboBox {{ background-color: {CONFIDENCE_COLORS[level]}; color: black; }}")
+                    f"QComboBox {{ background-color: {confidence_color(level)}; "
+                    f"color: {current_theme().text}; }}")
                 combo.setToolTip(self.tr("Confianza: {} %").format(round((conf or 0) * 100)))
 
     def _highlight_header(self) -> None:
@@ -667,8 +681,8 @@ class MappingPage(QWizardPage):
                 font.setBold(is_header)
                 item.setFont(font)
                 if is_header:
-                    item.setBackground(QBrush(QColor("#BBD7F5")))
-                    item.setForeground(QBrush(QColor("black")))
+                    item.setBackground(QBrush(QColor(current_theme().selection_soft)))
+                    item.setForeground(QBrush(QColor(current_theme().text)))
                 else:
                     item.setData(Qt.BackgroundRole, None)
                     item.setData(Qt.ForegroundRole, None)
@@ -809,9 +823,9 @@ class PreviewModel(QAbstractTableModel):
             return row.status
         if role == Qt.BackgroundRole:
             if row.status == "invalid":
-                return QBrush(QColor(244, 182, 182, 110))
+                return QBrush(_with_alpha(current_theme().error, 70))
             if row.status == "duplicate":
-                return QBrush(QColor(160, 160, 160, 70))
+                return QBrush(_with_alpha(current_theme().text_secondary, 50))
         return None
 
 

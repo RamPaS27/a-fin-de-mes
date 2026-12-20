@@ -20,6 +20,7 @@ from afm.db.models import Account, BankProfile
 from afm.importing.mapping import MULTI_ROLES, ROLES, MappingProposal
 from afm.importing.profiles import NO_HEADER, mapping_to_json
 from afm.ui.mapping_widgets import MappingOptions, format_columns, parse_columns, role_text
+from afm.ui.messages import set_message_style
 
 CURRENCIES = ("EUR", "USD", "GBP", "CHF")
 
@@ -35,7 +36,7 @@ def _buttons(dialog: QDialog) -> QDialogButtonBox:
 
 def _error_label() -> QLabel:
     label = QLabel()
-    label.setStyleSheet("color: #B00020;")
+    set_message_style(label, "error")
     label.setWordWrap(True)
     label.hide()
     return label

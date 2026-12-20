@@ -32,6 +32,7 @@ from afm.i18n import format_date
 from afm.rules import engine
 from afm.ui import messages
 from afm.ui.dbaccess import open_db
+from afm.ui.messages import set_message_style
 from afm.ui.transaction_dialogs import NO_CATEGORY, TagsDialog, fill_category_combo
 
 ID_ROLE = Qt.UserRole
@@ -75,7 +76,7 @@ class RuleDialog(QDialog):
         self._update_tags_button()
 
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #B00020;")
+        set_message_style(self.error_label, "error")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
         self.summary_label = QLabel()

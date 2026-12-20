@@ -137,6 +137,14 @@ def mix(color_a: str, color_b: str, weight_a: float) -> str:
                   round(a.blue() * w + b.blue() * (1 - w))).name().upper()
 
 
+def confidence_background(level: str, theme: Theme | None = None) -> str:
+    """Fondo suave para un nivel de confianza (`high`, `medium`, `low`): success, warning o error
+    mezclados con el fondo del tema, de modo que el texto normal se lee en temas claros y oscuros."""
+    theme = theme or current_theme()
+    accent = {"high": theme.success, "medium": theme.warning, "low": theme.error}[level]
+    return mix(accent, theme.base, 0.28)
+
+
 def relative_luminance(color: str | QColor) -> float:
     """Luminancia relativa WCAG 2.x (0 negro, 1 blanco)."""
     c = QColor(color)
