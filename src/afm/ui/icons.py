@@ -1,10 +1,16 @@
-"""Iconos y colores pequeños dibujados en código (puntos de color, insignias, texto legible)."""
+"""Iconos de la aplicación: SVG de Lucide que se adaptan a la paleta, y pequeños iconos dibujados
+en código (puntos de color, insignias, texto legible)."""
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QIconEngine, QImage, QPainter, QPalette, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QApplication
+
+from afm.db import paths
 
 INCOME_COLOR = "#2E7D32"
 EXPENSE_COLOR = "#C62828"
@@ -50,3 +56,91 @@ def badge_icon(letter: str, color: str, size: int = 14) -> QIcon:
     p.drawText(QRectF(0, 0, size, size), Qt.AlignCenter, letter)
     p.end()
     return QIcon(pm)
+
+
+# --- Iconos SVG que siguen la paleta -------------------------------------------------------------
+
+_ICON_ROLES = {
+    QIcon.Normal: (QPalette.Active, QPalette.ButtonText),
+    QIcon.Active: (QPalette.Active, QPalette.ButtonText),
+    QIcon.Disabled: (QPalette.Disabled, QPalette.ButtonText),
+    QIcon.Selected: (QPalette.Active, QPalette.HighlightedText),
+}
+_SVG_CACHE: dict[str, str] = {}
+_PIXMAP_CACHE: dict[tuple, QPixmap] = {}
+_PIXMAP_CACHE_LIMIT = 512
+
+
+def icons_dir() -> Path:
+    return paths.resource_dir() / "resources" / "icons"
+
+
+def _svg_source(name: str) -> str:
+    """Texto del SVG (leído una sola vez). `KeyError` si el icono no existe."""
+    try:
+        return _SVG_CACHE[name]
+    except KeyError:
+        pass
+    path = icons_dir() / f"{name}.svg"
+    if not name or "/" in name or "\\" in name or not path.is_file():
+        raise KeyError(name)
+    _SVG_CACHE[name] = path.read_text(encoding="utf-8")
+    return _SVG_CACHE[name]
+
+
+def _mode_color(mode: QIcon.Mode) -> QColor:
+    group, role = _ICON_ROLES.get(mode, _ICON_ROLES[QIcon.Normal])
+    return QApplication.palette().color(group, role)
+
+
+class _SvgIconEngine(QIconEngine):
+    """Pinta el SVG con el color de la paleta vigente en cada momento (o con un color fijo)."""
+
+    def __init__(self, name: str, color: str | None = None) -> None:
+        super().__init__()
+        self._name = name
+        self._color = color
+        self._svg = _svg_source(name)
+
+    def _render(self, size: QSize, mode: QIcon.Mode, dpr: float) -> QPixmap:
+        color = QColor(self._color) if self._color else _mode_color(mode)
+        key = (self._name, size.width(), size.height(), mode.value, color.name(QColor.HexRgb), dpr)
+        pm = _PIXMAP_CACHE.get(key)
+        if pm is None:
+            data = QByteArray(self._svg.replace("currentColor", color.name(QColor.HexRgb)).encode())
+            renderer = QSvgRenderer(data)
+            image = QImage(
+                max(1, round(size.width() * dpr)), max(1, round(size.height() * dpr)),
+                QImage.Format_ARGB32_Premultiplied)
+            image.fill(Qt.transparent)
+            p = QPainter(image)
+            renderer.render(p, QRectF(image.rect()))
+            p.end()
+            pm = QPixmap.fromImage(image)
+            pm.setDevicePixelRatio(dpr)
+            if len(_PIXMAP_CACHE) >= _PIXMAP_CACHE_LIMIT:
+                _PIXMAP_CACHE.clear()
+            _PIXMAP_CACHE[key] = pm
+        return pm
+
+    def paint(self, painter: QPainter, rect: QRect, mode: QIcon.Mode, state: QIcon.State) -> None:
+        dpr = painter.device().devicePixelRatioF() if painter.device() else 1.0
+        painter.drawPixmap(rect.topLeft(), self._render(rect.size(), mode, dpr))
+
+    def pixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State) -> QPixmap:
+        return self._render(size, mode, 1.0)
+
+    def scaledPixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State, scale: float) -> QPixmap:
+        return self._render(size, mode, scale)
+
+    def actualSize(self, size: QSize, mode: QIcon.Mode, state: QIcon.State) -> QSize:
+        return size
+
+    def clone(self) -> QIconEngine:
+        return _SvgIconEngine(self._name, self._color)
+
+
+def icon(name: str, color: str | None = None) -> QIcon:
+    """Icono Lucide `resources/icons/<name>.svg`. Sin `color`, usa la paleta de la aplicación
+    (ButtonText, deshabilitado o HighlightedText según el modo). `KeyError` si no existe."""
+    return QIcon(_SvgIconEngine(name, color))

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(SPECPATH).resolve().parent
 
 # Módulos de Qt que la aplicación no usa (reducen mucho el tamaño).
-# NO excluir QtCharts, QtOpenGL ni QtOpenGLWidgets: los usa la página «Análisis».
+# NO excluir QtCharts, QtOpenGL ni QtOpenGLWidgets (los usa la página «Análisis») ni QtSvg (iconos SVG).
 EXCLUDES = [
     "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
     "PySide6.QtWebChannel", "PySide6.QtWebSockets", "PySide6.QtWebView",
@@ -19,7 +19,7 @@ EXCLUDES = [
     "PySide6.QtBluetooth", "PySide6.QtNfc", "PySide6.QtPositioning", "PySide6.QtLocation",
     "PySide6.QtSensors", "PySide6.QtSerialPort", "PySide6.QtSerialBus", "PySide6.QtRemoteObjects",
     "PySide6.QtScxml", "PySide6.QtStateMachine", "PySide6.QtTest", "PySide6.QtDesigner",
-    "PySide6.QtHelp", "PySide6.QtSvg", "PySide6.QtSvgWidgets", "PySide6.QtTextToSpeech",
+    "PySide6.QtHelp", "PySide6.QtSvgWidgets", "PySide6.QtTextToSpeech",
     "PySide6.QtNetworkAuth", "PySide6.QtHttpServer", "PySide6.QtSql", "PySide6.QtUiTools",
     "PySide6.QtConcurrent", "PySide6.QtDBus", "PySide6.QtNetwork",
     "tkinter", "unittest", "pytest",
@@ -37,7 +37,7 @@ a = Analysis(
     [str(ROOT / "src" / "afm" / "__main__.py")],
     pathex=[str(ROOT / "src")],
     datas=datas,
-    hiddenimports=["PySide6.QtCharts", "PySide6.QtOpenGLWidgets", "xlrd", "openpyxl"],
+    hiddenimports=["PySide6.QtCharts", "PySide6.QtOpenGLWidgets", "PySide6.QtSvg", "xlrd", "openpyxl"],
     excludes=EXCLUDES,
     noarchive=False,
 )
