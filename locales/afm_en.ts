@@ -693,6 +693,30 @@ Detalles en el registro:
         <comment>{} (sin subcategoría)</comment>
         <translation>{} (no subcategory)</translation>
     </message>
+    <message>
+        <location filename="../src/afm/analytics/fixed.py" line="48"/>
+        <source>Gastos fijos</source>
+        <comment>Pagado</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/fixed.py" line="49"/>
+        <source>Gastos fijos</source>
+        <comment>Omitido</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/fixed.py" line="50"/>
+        <source>Gastos fijos</source>
+        <comment>Pendiente</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/analytics/fixed.py" line="51"/>
+        <source>Gastos fijos</source>
+        <comment>Vencido</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AccountDialog</name>
@@ -1089,7 +1113,7 @@ Importa un extracto bancario en «Importar» y aquí verás tus gráficos.</sour
         <location filename="../src/afm/ui/pages/analysis.py" line="471"/>
         <location filename="../src/afm/ui/pages/analysis.py" line="510"/>
         <source>Categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Category</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/analysis.py" line="471"/>
@@ -1829,7 +1853,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="485"/>
         <source>Sin categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Uncategorized</translation>
     </message>
 </context>
 <context>
@@ -1837,12 +1861,12 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="61"/>
         <source>Asignar categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Assign category</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="63"/>
         <source>Sin categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Uncategorized</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/afm/ui/transaction_dialogs.py" line="65"/>
@@ -2159,6 +2183,262 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     </message>
 </context>
 <context>
+    <name>FixedItemDialog</name>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="96"/>
+        <source>Editar gasto fijo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="96"/>
+        <source>Nuevo gasto fijo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="100"/>
+        <source>Gasto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="101"/>
+        <source>Ingreso</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="105"/>
+        <source>0,00</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="112"/>
+        <source>Sin categoría</source>
+        <translation type="unfinished">Uncategorized</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="115"/>
+        <source>Cualquiera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="129"/>
+        <source>Todos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="130"/>
+        <source>Ninguno</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="141"/>
+        <source>Día fijo del mes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="153"/>
+        <source>Por defecto, el concepto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="155"/>
+        <source>Palabras que deben aparecer en el concepto del movimiento para reconocerlo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="157"/>
+        <source>Desde</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="158"/>
+        <source>Hasta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="159"/>
+        <source>Activo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="170"/>
+        <source>Concepto:</source>
+        <translation type="unfinished">Description:</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="171"/>
+        <source>Importe:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="172"/>
+        <source>Categoría:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="173"/>
+        <source>Cuenta:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="174"/>
+        <source>Meses:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="175"/>
+        <source>Día:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="176"/>
+        <source>Reconocer por:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="177"/>
+        <source>Vigencia:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="180"/>
+        <source>Notas:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="183"/>
+        <source>Aceptar</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="184"/>
+        <source>Cancelar</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="204"/>
+        <source>El concepto no puede estar vacío.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="208"/>
+        <source>El importe no es válido (por ejemplo, 125,50).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="210"/>
+        <source>El importe debe ser mayor que 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="212"/>
+        <source>Marca al menos un mes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/fixed_dialog.py" line="215"/>
+        <source>El mes final no puede ser anterior al inicial.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FixedPage</name>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="49"/>
+        <source>Gastos fijos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="57"/>
+        <source>Concepto</source>
+        <translation type="unfinished">Description</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="57"/>
+        <source>Categoría</source>
+        <translation type="unfinished">Category</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="57"/>
+        <source>Importe</source>
+        <translation type="unfinished">Amount</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="57"/>
+        <source>Meses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="58"/>
+        <source>Día</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="58"/>
+        <source>Cuenta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="58"/>
+        <source>Importe anual</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="69"/>
+        <source>Nuevo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="70"/>
+        <source>Editar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="71"/>
+        <source>Activar/Desactivar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="72"/>
+        <source>Borrar</source>
+        <translation type="unfinished">Delete</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="134"/>
+        <source>Todos los meses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="136"/>
+        <source>Cualquiera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="160"/>
+        <source>Gastos fijos al año: {} · {} al mes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="162"/>
+        <source>Ingresos fijos al año: {}</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="175"/>
+        <source>No se ha podido completar la operación</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="230"/>
+        <source>Borrar gasto fijo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/fixed.py" line="231"/>
+        <source>¿Borrar «{}»? Se perderán sus vínculos con movimientos; los movimientos no se tocan.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ImportWizard</name>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="125"/>
@@ -2291,48 +2571,53 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="41"/>
-        <location filename="../src/afm/ui/main_window.py" line="97"/>
+        <location filename="../src/afm/ui/main_window.py" line="42"/>
+        <location filename="../src/afm/ui/main_window.py" line="106"/>
         <source>A fin de mes</source>
         <translation>End of month</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="52"/>
+        <location filename="../src/afm/ui/main_window.py" line="54"/>
         <source>Movimientos</source>
         <translation>Transactions</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="53"/>
+        <location filename="../src/afm/ui/main_window.py" line="56"/>
         <source>Importar</source>
         <translation>Import</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="54"/>
+        <location filename="../src/afm/ui/main_window.py" line="57"/>
         <source>Reglas</source>
         <translation>Rules</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="55"/>
+        <location filename="../src/afm/ui/main_window.py" line="58"/>
         <source>Categorías y etiquetas</source>
         <translation>Categories and tags</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="56"/>
+        <location filename="../src/afm/ui/main_window.py" line="60"/>
         <source>Análisis</source>
         <translation>Analysis</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="57"/>
+        <location filename="../src/afm/ui/main_window.py" line="61"/>
+        <source>Gastos fijos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/main_window.py" line="63"/>
         <source>Bancos</source>
         <translation>Banks</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="58"/>
+        <location filename="../src/afm/ui/main_window.py" line="64"/>
         <source>Ajustes</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/main_window.py" line="131"/>
+        <location filename="../src/afm/ui/main_window.py" line="140"/>
         <source>Cambiar a tema {}</source>
         <translation>Switch to {} theme</translation>
     </message>
@@ -3250,7 +3535,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="248"/>
         <source>Categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Category</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="249"/>
@@ -3496,7 +3781,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="146"/>
         <source>Categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Category</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="147"/>
@@ -3586,7 +3871,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="360"/>
         <source>Sin categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Uncategorized</translation>
     </message>
 </context>
 <context>
@@ -3735,7 +4020,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="865"/>
         <source>Categoría</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Category</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="869"/>
@@ -3877,7 +4162,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         <location filename="../src/afm/ui/taxonomy_dialogs.py" line="59"/>
         <location filename="../src/afm/ui/transaction_dialogs.py" line="34"/>
         <source>Aceptar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">OK</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/bank_dialogs.py" line="60"/>

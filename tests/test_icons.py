@@ -53,6 +53,9 @@ REQUIRED = [
     "circle-alert",
     "circle-help",
     "scissors",
+    "calendar-clock",
+    "link",
+    "unlink",
 ]
 
 

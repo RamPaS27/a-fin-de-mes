@@ -1,7 +1,7 @@
 from afm.ui.main_window import MainWindow
 
 EXPECTED = ["Movimientos", "Importar", "Reglas", "Categorías y etiquetas",
-            "Análisis", "Bancos", "Ajustes"]
+            "Análisis", "Gastos fijos", "Bancos", "Ajustes"]
 
 
 def test_navigate_pages(qtbot):
@@ -40,12 +40,12 @@ def test_theme_button_toggles_and_saves(qtbot):
         assert current_theme().key == "dark"
         with open_db(None) as conn:
             assert services.get_setting(conn, "theme") == "dark"
-        assert win.stack.widget(6).theme_combo.currentData() == "dark"
+        assert win.settings_page.theme_combo.currentData() == "dark"
         win.theme_button.click()
         assert current_theme().key == "light"
         with open_db(None) as conn:
             assert services.get_setting(conn, "theme") == "light"
-        assert win.stack.widget(6).theme_combo.currentData() == "light"
+        assert win.settings_page.theme_combo.currentData() == "light"
     finally:
         apply_theme(app, "light")
 
@@ -68,6 +68,6 @@ def test_review_button_opens_pending_transactions(qtbot, monkeypatch):
     calls = []
     monkeypatch.setattr(window.transactions_page, "show_filtered",
                         lambda **kw: calls.append(kw))
-    window.stack.widget(1).review_requested.emit()
+    window.importer_page.review_requested.emit()
     assert calls and calls[0]["pending_review"] is True
     assert window.sidebar.currentRow() == 0

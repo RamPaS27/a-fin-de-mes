@@ -24,6 +24,7 @@ from afm.ui.pages.ajustes import AjustesPage
 from afm.ui.pages.analysis import AnalysisPage
 from afm.ui.pages.banks import BanksPage
 from afm.ui.pages.categories import CategoriasPage
+from afm.ui.pages.fixed import FixedPage
 from afm.ui.pages.importer import ImporterPage
 from afm.ui.pages.rules import RulesPage
 from afm.ui.pages.transactions import TransactionsPage
@@ -48,24 +49,32 @@ class MainWindow(QMainWindow):
         self.sidebar.setFrameShape(QListWidget.NoFrame)
         self.stack = QStackedWidget()
 
+        # (título, icono, atributo con la página, fábrica); Ajustes va siempre la última
         pages = [
-            (self.tr("Movimientos"), "list", lambda: TransactionsPage(db_path)),
-            (self.tr("Importar"), "file-down", lambda: ImporterPage(db_path)),
-            (self.tr("Reglas"), "wand-sparkles", lambda: RulesPage(db_path)),
-            (self.tr("Categorías y etiquetas"), "tags", lambda: CategoriasPage(db_path)),
-            (self.tr("Análisis"), "chart-pie", lambda: AnalysisPage(db_path)),
-            (self.tr("Bancos"), "landmark", lambda: BanksPage(db_path)),
-            (self.tr("Ajustes"), "settings", lambda: AjustesPage(db_path)),
+            (self.tr("Movimientos"), "list", "transactions_page",
+             lambda: TransactionsPage(db_path)),
+            (self.tr("Importar"), "file-down", "importer_page", lambda: ImporterPage(db_path)),
+            (self.tr("Reglas"), "wand-sparkles", "rules_page", lambda: RulesPage(db_path)),
+            (self.tr("Categorías y etiquetas"), "tags", "categories_page",
+             lambda: CategoriasPage(db_path)),
+            (self.tr("Análisis"), "chart-pie", "analysis_page", lambda: AnalysisPage(db_path)),
+            (self.tr("Gastos fijos"), "calendar-clock", "fixed_page",
+             lambda: FixedPage(db_path)),
+            (self.tr("Bancos"), "landmark", "banks_page", lambda: BanksPage(db_path)),
+            (self.tr("Ajustes"), "settings", "settings_page", lambda: AjustesPage(db_path)),
         ]
-        self._factories = [factory for _title, _icon, factory in pages]
-        for title, icon_name, factory in pages:
+        self._factories = [factory for _title, _icon, _attr, factory in pages]
+        self._page_attrs = [attr for _title, _icon, attr, _factory in pages]
+        for title, icon_name, attr, factory in pages:
             item = QListWidgetItem(icon(icon_name), title)
             item.setSizeHint(QSize(0, SIDEBAR_ITEM_HEIGHT + 4))
             self.sidebar.addItem(item)
-            self.stack.addWidget(factory())
+            page = factory()
+            setattr(self, attr, page)
+            self.stack.addWidget(page)
 
         self._connect_pages()
-        self.stack.widget(6).database_replaced.connect(self.reload_pages)
+        self.settings_page.database_replaced.connect(self.reload_pages)
 
         self.sidebar.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.sidebar.setCurrentRow(0)
@@ -139,19 +148,17 @@ class MainWindow(QMainWindow):
             apply_theme(app, key)
         with open_db(self._db_path) as conn:
             services.set_setting(conn, SETTING_KEY, key)
-        self.stack.widget(6).set_theme_key(key)
+        self.settings_page.set_theme_key(key)
         self._update_theme_button()
 
     def _connect_pages(self) -> None:
-        self.transactions_page = self.stack.widget(0)
-        categories_page = self.stack.widget(3)
-        categories_page.view_category_requested.connect(
+        self.categories_page.view_category_requested.connect(
             lambda cid: self.show_transactions(category_id=cid))
-        categories_page.view_tag_requested.connect(
+        self.categories_page.view_tag_requested.connect(
             lambda tid: self.show_transactions(tag_id=tid))
-        self.stack.widget(1).review_requested.connect(
+        self.importer_page.review_requested.connect(
             lambda: self.show_transactions(pending_review=True))
-        self.stack.widget(4).view_transactions_requested.connect(
+        self.analysis_page.view_transactions_requested.connect(
             lambda request: self.show_transactions(**request.as_kwargs()))
 
     def reload_pages(self) -> None:
@@ -161,7 +168,9 @@ class MainWindow(QMainWindow):
             old = self.stack.widget(i)
             self.stack.removeWidget(old)
             old.deleteLater()
-            self.stack.insertWidget(i, factory())
+            page = factory()
+            setattr(self, self._page_attrs[i], page)
+            self.stack.insertWidget(i, page)
         self.stack.setCurrentIndex(current)
         self._connect_pages()
 

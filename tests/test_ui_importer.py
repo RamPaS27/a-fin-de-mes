@@ -129,7 +129,7 @@ def test_main_window_uses_real_pages(qtbot, db_path, conn, account, tmp_path):
     win.show()
     win.sidebar.setCurrentRow(1)
     assert isinstance(win.stack.currentWidget(), ImporterPage)
-    win.sidebar.setCurrentRow(5)
+    win.sidebar.setCurrentRow(6)
     banks = win.stack.currentWidget()
     assert banks.title == "Bancos" and banks.accounts.list.count() == 1
     win.sidebar.setCurrentRow(1)
