@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QLocale, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -49,11 +49,14 @@ from afm.analytics import (
     NatureMonth,
     RecurringCharge,
     SeriesResult,
+    TrendsResult,
     category_averages,
+    category_trends,
     detect_recurring,
     exclude_recurring,
     export_month_close,
     include_recurring,
+    linear_trend,
     month_close_report,
     monthly_series,
     monthly_totals,
@@ -92,7 +95,7 @@ from afm.ui.charts import (
     month_title,
 )
 from afm.ui.dbaccess import open_db
-from afm.ui.icons import color_dot_icon, icon
+from afm.ui.icons import color_dot_icon, icon, sparkline_icon
 from afm.ui.widgets.buttons import make_button, page_header
 
 ALL_CATEGORIES = "all"  # dato del selector de categoría de «Tendencias»
@@ -100,6 +103,9 @@ UNCATEGORIZED = "none"
 RANGE_CHOICES = (6, 12, 24, 36)  # meses del selector de rango
 DEFAULT_RANGE = 12
 SPIKE_ARROWS = {1: "▲", -1: "▼", 0: "＝"}
+RECENT_MONTHS = 3  # ventana «reciente» de las tendencias por categoría
+SPARK_SIZE = QSize(72, 18)
+SUMMARY_LIMIT = 3  # categorías que se nombran en «Gastas más/menos en»
 
 
 # ------------------------------------------------------------------ peticiones
@@ -145,6 +151,12 @@ def _percent_points(fraction: float) -> str:
     """0,032 → «+3,2 pp» (puntos porcentuales)."""
     pts = QLocale().toString(fraction * 100, "f", 1)
     return ("+" if fraction > 0 else "") + pts + "\u00a0pp"
+
+
+def _line_of(values: list[int]) -> tuple[float, float]:
+    """Recta de tendencia (pendiente, ordenada) de una serie mensual."""
+    slope, intercept = linear_trend(values)
+    return float(slope), float(intercept)
 
 
 def _scroll(widget: QWidget) -> QScrollArea:
@@ -406,6 +418,15 @@ class AnalysisPage(QWidget):
         sy, sm = add_months(y, m, -(self.range_months() - 1))
         return f"{month_key(sy, sm)}-01", month_bounds(y, m)[1]
 
+    def _trends_until(self, hasta: str) -> tuple[str, bool]:
+        """Fin de la ventana de comparación y si deja fuera el mes en curso: un mes a medias
+        haría parecer que todo baja, así que se compara hasta el mes anterior."""
+        today = self._today()
+        year, month = self.selected_month()
+        if (today.year, today.month) == (year, month) and today < date.fromisoformat(hasta):
+            return month_bounds(*add_months(year, month, -1))[1], True
+        return hasta, False
+
     def _request(self, *, key: int | str | None = None, month: str | None = None,
                  text: str | None = None) -> TransactionsRequest:
         """Petición de Movimientos para una categoría (id, «sin categoría» o None) y un mes
@@ -471,9 +492,49 @@ class AnalysisPage(QWidget):
         self.trend_category_combo = QComboBox()
         self.trend_category_combo.currentIndexChanged.connect(self._trend_category_changed)
         self.trend_panel = ChartPanel(min_height=300)
-        self.savings_panel = ChartPanel(min_height=240)
+        self.savings_panel = ChartPanel(min_height=300)  # con la leyenda de «Tendencia»
+
+        self.trend_note = QLabel()
+        self.trend_summary_label = QLabel()
+        self.savings_trend_label = QLabel()
+        for label in (self.trend_note, self.trend_summary_label, self.savings_trend_label):
+            label.setWordWrap(True)
+        self.trend_summary_label.setTextFormat(Qt.RichText)
+        self.savings_trend_label.setTextFormat(Qt.RichText)
+
+        headers = [
+            (self.tr("Categoría"), None),
+            (self.tr("Evolución"), self.tr("Gasto mes a mes en el rango elegido; el punto marca el último mes.")),
+            (self.tr("Tipo"), None),
+            (self.tr("Últimos %n meses", None, RECENT_MONTHS),
+             self.tr("Gasto medio mensual en la ventana reciente.")),
+            (self.tr("Meses anteriores"),
+             self.tr("Gasto medio mensual de los meses anteriores del rango, desde el primer "
+                     "movimiento.")),
+            (self.tr("Cambio al mes"), self.tr("Diferencia entre la media reciente y la anterior.")),
+            (self.tr("Cambio"), self.tr("Diferencia en porcentaje sobre la media anterior.")),
+            (self.tr("Tendencia"),
+             self.tr("Sube o baja si el cambio supera el 10 % de la media anterior (y 5 €).")),
+        ]
+        self.trend_table = _table([h for h, _tip in headers])
+        for col, (_h, tip) in enumerate(headers):
+            if tip:
+                self.trend_table.horizontalHeaderItem(col).setToolTip(tip)
+        self.trend_table.setIconSize(SPARK_SIZE)
+        self.trend_table.verticalHeader().setDefaultSectionSize(SPARK_SIZE.height() + 10)
+        self.trend_table.setToolTip(self.tr(
+            "Clic en una fila para ver esa categoría en el gráfico de abajo; "
+            "doble clic para abrir sus movimientos del rango."))
+        self.trend_table.currentCellChanged.connect(self._trend_row_changed)
+        self.trend_table.cellDoubleClicked.connect(self._trend_row_opened)
+
         content = QWidget()
         lay = QVBoxLayout(content)
+        lay.addWidget(self._section(self.tr("Cómo cambia cada categoría")))
+        lay.addWidget(self.trend_note)
+        lay.addWidget(self.trend_summary_label)
+        lay.addWidget(self.savings_trend_label)
+        lay.addWidget(self.trend_table)
         row = QHBoxLayout()
         row.addWidget(QLabel(self.tr("Ver:")))
         row.addWidget(self.trend_category_combo)
@@ -484,6 +545,9 @@ class AnalysisPage(QWidget):
         self.tabs.addTab(_scroll(content), self.tr("Tendencias"))
         self._trend_data: SeriesResult | None = None
         self._trend_months: list[str] = []
+        self._trend_savings: list[int] = []
+        self._trends: TrendsResult | None = None
+        self._trend_current_excluded = False
 
     def _build_recurring_tab(self) -> None:
         self.recurring_total_label = QLabel()
@@ -581,6 +645,7 @@ class AnalysisPage(QWidget):
             first = first_month_with_data(conn, cuentas)
             if first is None:
                 self._report = None
+                self._trends = None
                 self.period_label.clear()
                 self._body.setCurrentWidget(self.empty_label)
                 self.empty_label.setStyleSheet(f"color: {self._theme.text_secondary};")
@@ -596,6 +661,8 @@ class AnalysisPage(QWidget):
             year, month = self.selected_month()
             desde, hasta = self._range_bounds()
             n = self.range_months()
+            trends_hasta, self._trend_current_excluded = self._trends_until(hasta)
+            self._trends = category_trends(conn, desde, trends_hasta, cuentas, RECENT_MONTHS)
             self._report = month_close_report(conn, year, month, cuentas)
             baselines = category_averages(conn, year, month, 3, cuentas)
             series = monthly_series(conn, desde, hasta, "categoria", cuentas)
@@ -750,6 +817,7 @@ class AnalysisPage(QWidget):
     def _update_trends(self, series: SeriesResult, savings: list[int], months: list[str]) -> None:
         self._trend_data = series
         self._trend_months = months
+        self._trend_savings = savings
         combo = self.trend_category_combo
         previous = combo.currentData()
         combo.blockSignals(True)
@@ -762,17 +830,151 @@ class AnalysisPage(QWidget):
         combo.setCurrentIndex(max(combo.findData(previous), 0))
         combo.blockSignals(False)
         self._draw_trend()
+        self._update_trend_summary()
 
         if any(savings) or any(s.total_cents for s in series.series):
             build_savings_line(self.savings_panel, self._theme, months, savings,
-                               title=self.tr("Ahorro mensual (ingresos − gastos)"))
+                               title=self.tr("Ahorro mensual (ingresos − gastos)"),
+                               trend=_line_of(savings))
         else:
             self.savings_panel.reset(self._theme)
             self.savings_panel.show_message(self.tr("Sin movimientos en el periodo."))
 
+    def _months_span(self, months: list[str]) -> str:
+        first, last = month_short(months[0]), month_short(months[-1])
+        return first if first == last else self.tr("{} – {}").format(first, last)
+
+    def _update_trend_summary(self) -> None:
+        theme = self._theme
+        res = self._trends
+        self.trend_note.setStyleSheet(f"color: {theme.text_secondary};")
+        table = self.trend_table
+        table.blockSignals(True)
+        table.setRowCount(0)
+        table.blockSignals(False)
+        if res is None or not res.months:
+            self.trend_note.clear()
+            self.trend_summary_label.clear()
+            self.savings_trend_label.clear()
+            return
+
+        # --- nota con las ventanas comparadas
+        n_recent, n_prev = len(res.recent_months), len(res.previous_months)
+        if not n_prev:
+            note = self.tr("Hace falta más historial para ver tendencias: amplía el rango.")
+        elif n_prev == 1:
+            note = self.tr("Media de los últimos %n meses ({recent}) frente a la del mes anterior "
+                           "({previous}).", None, n_recent).format(
+                recent=self._months_span(res.recent_months),
+                previous=self._months_span(res.previous_months))
+        else:
+            note = self.tr("Media de los últimos %n meses ({recent}) frente a la de los {k} "
+                           "anteriores ({previous}).", None, n_recent).format(
+                recent=self._months_span(res.recent_months), k=n_prev,
+                previous=self._months_span(res.previous_months))
+        if self._trend_current_excluded:
+            note += " " + self.tr("El mes en curso no cuenta porque aún no ha terminado.")
+        self.trend_note.setText(note)
+
+        # --- resumen de categorías que suben y bajan
+        def names(items: list[Any]) -> str:
+            return ", ".join(
+                self.tr("{name} ({amount}/mes)").format(
+                    name=html.escape(c.name),
+                    amount=f'<span style="color:{color}">'
+                           f'{html.escape(signed_money(c.trend.diff_cents))}</span>')
+                for c, color in items)
+
+        up = [(c, theme.bad) for c in res.categories if c.trend.direction == "sube"]
+        down = [(c, theme.good) for c in res.categories if c.trend.direction == "baja"]
+        down.sort(key=lambda item: item[0].trend.diff_cents)
+        lines = []
+        if up:
+            lines.append(self.tr("Gastas más en: {}").format(names(up[:SUMMARY_LIMIT])))
+        if down:
+            lines.append(self.tr("Gastas menos en: {}").format(names(down[:SUMMARY_LIMIT])))
+        if n_prev and not lines:
+            lines.append(html.escape(self.tr("Sin cambios destacables en tus categorías.")))
+        self.trend_summary_label.setText("<br>".join(lines))
+        self.trend_summary_label.setVisible(bool(lines))
+
+        # --- ahorro
+        sav = res.savings
+        text = self.tr("<b>Ahorro</b>: media de {amount} al mes en los últimos %n meses",
+                       None, n_recent).format(amount=html.escape(format_money(sav.recent_avg_cents)))
+        if sav.diff_cents is not None:
+            text += " · " + self.tr("{delta} frente a los meses anteriores ({previous})").format(
+                delta=delta_html(signed_money(sav.diff_cents), sign_of(sav.diff_cents), True, theme),
+                previous=html.escape(format_money(sav.previous_avg_cents)))
+        if res.savings_rate_recent is not None:
+            text += " · " + self.tr("Tasa de ahorro: {}").format(
+                html.escape(format_percent(res.savings_rate_recent)))
+            if res.savings_rate_previous is not None:
+                diff = res.savings_rate_recent - res.savings_rate_previous
+                text += " " + self.tr("({delta} frente a la anterior, {previous})").format(
+                    delta=delta_html(_percent_points(diff), sign_of(round(diff * 1000)), True, theme),
+                    previous=html.escape(format_percent(res.savings_rate_previous)))
+        self.savings_trend_label.setText(text)
+
+        # --- tabla
+        directions = {
+            "sube": (self.tr("▲ Sube"), theme.bad), "baja": (self.tr("▼ Baja"), theme.good),
+            "estable": (self.tr("＝ Estable"), theme.text_secondary),
+            "nueva": (self.tr("Nueva"), theme.bad)}
+        table.blockSignals(True)
+        for c in res.categories:
+            t = c.trend
+            row = table.rowCount()
+            table.insertRow(row)
+            key = c.category_id if c.category_id is not None else UNCATEGORIZED
+            table.setItem(row, 0, _item(c.name, icon=color_dot_icon(c.color), data=key))
+            table.setItem(row, 1, _item(icon=sparkline_icon(
+                c.values_cents, c.color, SPARK_SIZE.width(), SPARK_SIZE.height())))
+            table.setItem(row, 2, _item(nature_label(c.nature)))
+            table.setItem(row, 3, _item(format_money(t.recent_avg_cents), right=True))
+            if t.previous_avg_cents is None:
+                for col in (4, 5, 6):
+                    table.setItem(row, col, _item("—", right=True))
+            else:
+                table.setItem(row, 4, _item(format_money(t.previous_avg_cents), right=True))
+                table.setItem(row, 5, _item(signed_money(t.diff_cents), right=True))
+                table.setItem(row, 6, _item(
+                    "—" if t.change is None
+                    else ("+" if t.change > 0 else "") + format_percent(t.change), right=True))
+            label, color = directions.get(t.direction, ("—", None))
+            table.setItem(row, 7, _item(label, color=color))
+        shown = min(table.rowCount(), 8)
+        table.setFixedHeight(table.horizontalHeader().height() + 4
+                             + shown * table.verticalHeader().defaultSectionSize())
+        table.blockSignals(False)
+        self._sync_trend_row()
+
+    def _sync_trend_row(self) -> None:
+        """Marca en la tabla la categoría que se ve en el gráfico (ninguna si están todas)."""
+        table = self.trend_table
+        chosen = self.trend_category_combo.currentData()
+        row = next((r for r in range(table.rowCount())
+                    if table.item(r, 0).data(Qt.UserRole) == chosen), -1)
+        if row == table.currentRow():
+            return
+        table.blockSignals(True)
+        table.setCurrentCell(row, 0 if row >= 0 else -1)
+        table.blockSignals(False)
+
+    def _trend_row_changed(self, row: int, _col: int, _prev_row: int, _prev_col: int) -> None:
+        if row < 0:
+            return
+        index = self.trend_category_combo.findData(self.trend_table.item(row, 0).data(Qt.UserRole))
+        if index >= 0:
+            self.trend_category_combo.setCurrentIndex(index)
+
+    def _trend_row_opened(self, row: int, _col: int) -> None:
+        self._emit(self._request(key=self.trend_table.item(row, 0).data(Qt.UserRole), month=None))
+
     def _trend_category_changed(self, _index: int) -> None:
         if self._trend_data is not None:
             self._draw_trend()
+            self._sync_trend_row()
 
     def _draw_trend(self) -> None:
         series, months = self._trend_data, self._trend_months
@@ -791,7 +993,8 @@ class AnalysisPage(QWidget):
         else:
             group = next((g for g in groups if g.key == chosen), groups[0])
             build_category_columns(self.trend_panel, self._theme, months, group,
-                                   on_click=self._bar_clicked)
+                                   on_click=self._bar_clicked,
+                                   trend=_line_of(group.values_cents))
 
     def _bar_clicked(self, group: BarGroup, month: str) -> None:
         key = group.key

@@ -4,15 +4,18 @@ from decimal import Decimal
 
 import pytest
 from openpyxl import load_workbook
-from PySide6.QtCharts import QPieSeries, QScatterSeries, QStackedBarSeries
-from PySide6.QtCore import Qt
+from PySide6.QtCharts import QLineSeries, QPieSeries, QScatterSeries, QStackedBarSeries
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor
 
-from afm.analytics import list_recurring_exclusions
+from afm.analytics import category_trends, list_recurring_exclusions
+from afm.analytics.common import first_month_with_data
 from afm.db import services
 from afm.db.connection import connect
 from afm.i18n import format_money
 from afm.ui import messages
 from afm.ui.charts import BarGroup, ChartTheme, fold_series, nice_axis
+from afm.ui.icons import sparkline_icon
 from afm.ui.pages.analysis import AnalysisPage, TransactionsRequest
 from tests.test_analytics import Book, build
 
@@ -218,6 +221,136 @@ def test_trends_range(page):
     page.range_combo.setCurrentIndex(page.range_combo.findData(6))
     assert all(s.count() == 6 for s in bar_sets(page.trend_panel))
     assert page.period_label.text().startswith("Periodo: jul 26")
+
+
+def trend_series(panel):
+    return [s for s in panel.chart.series() if isinstance(s, QLineSeries) and s.name() == "Tendencia"]
+
+
+def trend_row(page, name):
+    t = page.trend_table
+    return next(r for r in range(t.rowCount()) if t.item(r, 0).text() == name)
+
+
+def test_trend_table_rows_and_order(page, conn):
+    t = page.trend_table
+    expected = category_trends(conn, "2026-01-01", "2026-12-31").categories
+    assert [t.item(r, 0).text() for r in range(t.rowCount())] == [c.name for c in expected]
+    diffs = [c.trend.diff_cents for c in expected]
+    assert diffs == sorted(diffs, reverse=True)
+    assert [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())] == [
+        "Categoría", "Evolución", "Tipo", "Últimos 3 meses", "Meses anteriores",
+        "Cambio al mes", "Cambio", "Tendencia"]
+    row = trend_row(page, "Deporte")
+    assert t.item(row, 7).text() == "＝ Estable"
+    assert t.item(row, 2).text() == "Prescindible"
+    assert plain(t.item(row, 3).text()) == plain(format_money(1500))
+    assert not t.item(row, 1).icon().isNull() and t.item(row, 1).text() == ""
+    assert t.item(row, 0).data(Qt.UserRole) is not None
+
+
+def test_trend_table_rising_category_uses_bad_color(page):
+    t = page.trend_table
+    theme = ChartTheme.from_palette(page.palette())
+    rising = [r for r in range(t.rowCount()) if t.item(r, 7).text() == "▲ Sube"]
+    assert rising
+    assert t.item(rising[0], 7).foreground().color().name() == QColor(theme.bad).name()
+    steady = trend_row(page, "Deporte")
+    assert t.item(steady, 7).foreground().color().name() == QColor(theme.text_secondary).name()
+    assert "Gastas más en:" in page.trend_summary_label.text()
+
+
+def test_trend_row_click_selects_category(page):
+    page.tabs.setCurrentIndex(1)
+    page.trend_table.setCurrentCell(trend_row(page, "Deporte"), 0)
+    assert page.trend_category_combo.currentText() == "Deporte"
+    assert [s.label() for s in bar_sets(page.trend_panel)] == ["Deporte"]
+    assert len(trend_series(page.trend_panel)) == 1
+    assert page.trend_panel.chart.legend().isVisible()
+    # volver a «Todas» desmarca la fila y quita la recta
+    page.trend_category_combo.setCurrentIndex(0)
+    assert page.trend_table.currentRow() == -1
+    assert not trend_series(page.trend_panel)
+
+
+def test_trend_row_survives_refresh(page):
+    page.trend_table.setCurrentCell(trend_row(page, "Deporte"), 0)
+    page.refresh()
+    assert page.trend_category_combo.currentText() == "Deporte"
+    assert page.trend_table.currentRow() == trend_row(page, "Deporte")
+
+
+def test_trend_row_double_click_opens_movements(page, requests):
+    row = trend_row(page, "Deporte")
+    page.trend_table.cellDoubleClicked.emit(row, 0)
+    req = requests[-1]
+    assert (req.date_from, req.date_to) == ("2026-01-01", "2026-12-31")
+    assert req.category_id == page.trend_table.item(row, 0).data(Qt.UserRole)
+    assert not req.uncategorized
+    none_row = trend_row(page, "Sin categoría")
+    page.trend_table.cellDoubleClicked.emit(none_row, 0)
+    assert requests[-1].uncategorized and requests[-1].category_id is None
+
+
+def test_savings_trend(page):
+    assert len(trend_series(page.savings_panel)) == 1
+    assert page.savings_panel.chart.legend().isVisible()
+    line = trend_series(page.savings_panel)[0]
+    assert [p.x() for p in line.points()] == [0, 11]
+    assert "Ahorro" in page.savings_trend_label.text()
+    assert "Tasa de ahorro" in page.savings_trend_label.text() and "pp" in page.savings_trend_label.text()
+    assert "Hace falta más historial" not in page.trend_note.text()
+    assert "últimos 3 meses (oct 26 – dic 26)" in plain(page.trend_note.text())
+    assert "en curso" not in page.trend_note.text()
+
+
+def test_trends_exclude_unfinished_current_month(qtbot, db_path, book):
+    p = AnalysisPage(db_path, today=lambda: date(2026, 12, 15))
+    qtbot.addWidget(p)
+    p.show()
+    assert p.selected_month() == (2026, 12)
+    assert p._trends.recent_months == ["2026-09", "2026-10", "2026-11"]
+    assert "El mes en curso no cuenta porque aún no ha terminado." in p.trend_note.text()
+    assert all(c.values_cents and len(c.values_cents) == 11 for c in p._trends.categories)
+    # el gráfico apilado sigue mostrando el mes en curso
+    assert all(s.count() == 12 for s in bar_sets(p.trend_panel))
+    # un mes que ya terminó, o futuro, no se recorta
+    p.set_month(2026, 11)
+    assert p._trends.recent_months == ["2026-09", "2026-10", "2026-11"]
+    assert "en curso" not in p.trend_note.text()
+
+
+def test_trends_note_six_months_and_short_history(page):
+    page.range_combo.setCurrentIndex(page.range_combo.findData(6))
+    note = plain(page.trend_note.text())
+    assert "últimos 3 meses" in note and "los 3 anteriores" in note
+    assert len(page._trends.previous_months) == 3
+
+
+def test_trends_need_more_history(qtbot, db_path, book, conn):
+    first = first_month_with_data(conn, None)
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    p.range_combo.setCurrentIndex(p.range_combo.findData(6))
+    p.set_month(int(first[:4]), int(first[5:]))  # sólo hay datos en el último mes del rango
+    assert p._trends.previous_months == []
+    assert "Hace falta más historial" in p.trend_note.text()
+    t = p.trend_table
+    assert t.rowCount() > 0
+    assert all(t.item(r, 4).text() == "—" and t.item(r, 7).text() == "—" for r in range(t.rowCount()))
+    assert not p.trend_summary_label.isVisible()
+
+
+def test_sparkline_icon():
+    pm = sparkline_icon([5, 3, 9, 1, 4], "#D81B60").pixmap(QSize(72, 18))
+    assert not pm.isNull() and not sparkline_icon([5, 3, 9, 1, 4], "#D81B60").isNull()
+    assert any(pm.toImage().pixelColor(x, y).alpha() for x in range(pm.width())
+               for y in range(pm.height()))
+    flat = sparkline_icon([7, 7, 7], "#00897B")
+    assert not flat.isNull() and not flat.pixmap(QSize(72, 18)).isNull()
+    assert not sparkline_icon([], "#00897B").isNull()
+    assert not sparkline_icon([4], "#00897B").isNull()
 
 
 # --------------------------------------------------------------- recurrentes

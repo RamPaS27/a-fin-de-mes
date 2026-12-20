@@ -2,11 +2,23 @@
 en código (puntos de color, insignias, texto legible)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QIconEngine, QImage, QPainter, QPalette, QPixmap
+from PySide6.QtCore import QByteArray, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QIcon,
+    QIconEngine,
+    QImage,
+    QPainter,
+    QPalette,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
@@ -82,6 +94,35 @@ def badge_icon(letter: str, color: str, size: int = 14) -> QIcon:
     p.setFont(font)
     p.setPen(contrast_text_color(color))
     p.drawText(QRectF(0, 0, size, size), Qt.AlignCenter, letter)
+    p.end()
+    return QIcon(pm)
+
+
+def sparkline_icon(values: Sequence[int], color: str, width: int = 72, height: int = 18) -> QIcon:
+    """Minigráfico de la evolución de `values`: polilínea de 1,5 px con un punto en el último
+    valor (línea plana, a media altura, si todos son iguales)."""
+    dpr = 2  # nítido también en pantallas de alta densidad
+    pm = QPixmap(width * dpr, height * dpr)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    radius, margin = 2.0, 3.0
+    low, high = (min(values), max(values)) if values else (0, 0)
+    n = len(values)
+    pts = []
+    for i, v in enumerate(values):
+        x = margin + (width - 2 * margin) * (i / (n - 1) if n > 1 else 1.0)
+        frac = (v - low) / (high - low) if high > low else 0.5
+        pts.append(QPointF(x, height - margin - (height - 2 * margin) * frac))
+    qcolor = QColor(color)
+    if len(pts) > 1:
+        p.setPen(QPen(qcolor, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline(QPolygonF(pts))
+    if pts:
+        p.setPen(Qt.NoPen)
+        p.setBrush(qcolor)
+        p.drawEllipse(pts[-1], radius, radius)
     p.end()
     return QIcon(pm)
 

@@ -324,10 +324,40 @@ def _stack_click(on_click: Callable[[BarGroup, str], None], g: BarGroup, months:
 
 
 # ----------------------------------------------- una categoría (columnas)
+def _trend_line(chart: QChart, theme: ChartTheme, x, y, count: int,  # type: ignore[no-untyped-def]
+                trend: tuple[float, float]) -> None:
+    """Recta de tendencia punteada (distinta del discontinuo de la media) de x = 0 a x = n − 1."""
+    slope, intercept = trend
+    line = QLineSeries()
+    line.setName(tr(_CTX, "Tendencia"))
+    pen = QPen(QColor(theme.text), LINE_WIDTH, Qt.DotLine)
+    pen.setCapStyle(Qt.FlatCap)
+    line.setPen(pen)
+    for i in (0, max(count - 1, 0)):
+        line.append(QPointF(i, intercept + slope * i))
+    chart.addSeries(line)
+    _attach(line, x, y)
+    legend = chart.legend()
+    legend.setVisible(True)
+    for other in chart.series():
+        if not other.name() and not isinstance(other, QStackedBarSeries):
+            for marker in legend.markers(other):  # las series sin nombre no llevan leyenda
+                marker.setVisible(False)
+
+
+def _trend_range(trend: tuple[float, float] | None, count: int) -> list[int]:
+    """Valores de la recta en sus extremos (para que el eje vertical la incluya)."""
+    if trend is None or count < 1:
+        return []
+    return [round(trend[1] + trend[0] * i) for i in (0, count - 1)]
+
+
 def build_category_columns(panel: ChartPanel, theme: ChartTheme, months: Sequence[str],
                            group: BarGroup, *,
-                           on_click: Callable[[BarGroup, str], None] | None = None) -> None:
-    """Gasto mensual de una sola categoría, con su media como línea de referencia discontinua."""
+                           on_click: Callable[[BarGroup, str], None] | None = None,
+                           trend: tuple[float, float] | None = None) -> None:
+    """Gasto mensual de una sola categoría, con su media como línea de referencia discontinua y,
+    si se pasa `trend` (pendiente, ordenada), su recta de tendencia."""
     values = group.values_cents
     average = round(sum(values) / len(values)) if values else 0
     chart = panel.reset(theme, tr(_CTX, "{}: media mensual {}").format(
@@ -344,7 +374,8 @@ def build_category_columns(panel: ChartPanel, theme: ChartTheme, months: Sequenc
     series.append(bar_set)
     chart.addSeries(series)
     x = month_axis(chart, theme, months)
-    y = money_axis(chart, theme, 0, max(values, default=0))
+    y = money_axis(chart, theme, min([0, *_trend_range(trend, len(months))]),
+                   max([*values, *_trend_range(trend, len(months))], default=0))
     _attach(series, x, y)
     ref = QLineSeries()
     ref.setName(tr(_CTX, "Media"))
@@ -356,12 +387,16 @@ def build_category_columns(panel: ChartPanel, theme: ChartTheme, months: Sequenc
     ref.append(QPointF(len(months) - 0.5, average))
     chart.addSeries(ref)
     _attach(ref, x, y)
+    if trend is not None:
+        _trend_line(chart, theme, x, y, len(months), trend)
 
 
 # ------------------------------------------------------------ línea de ahorro
 def build_savings_line(panel: ChartPanel, theme: ChartTheme, months: Sequence[str],
-                       savings_cents: Sequence[int], *, title: str = "") -> None:
-    """Ahorro mensual (ingresos − gastos): una línea de 2 px con marcadores de 10 px."""
+                       savings_cents: Sequence[int], *, title: str = "",
+                       trend: tuple[float, float] | None = None) -> None:
+    """Ahorro mensual (ingresos − gastos): una línea de 2 px con marcadores de 10 px y, si se
+    pasa `trend` (pendiente, ordenada), su recta de tendencia."""
     chart = panel.reset(theme, title)
     line = QLineSeries()
     line.setPen(QPen(QColor(theme.series_1), LINE_WIDTH, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
@@ -376,9 +411,13 @@ def build_savings_line(panel: ChartPanel, theme: ChartTheme, months: Sequence[st
     chart.addSeries(line)
     chart.addSeries(dots)
     x = month_axis(chart, theme, months)
-    y = money_axis(chart, theme, min(savings_cents, default=0), max(savings_cents, default=0))
+    extra = _trend_range(trend, len(months))
+    y = money_axis(chart, theme, min([*savings_cents, *extra], default=0),
+                   max([*savings_cents, *extra], default=0))
     _attach(line, x, y)
     _attach(dots, x, y)
+    if trend is not None:
+        _trend_line(chart, theme, x, y, len(months), trend)
 
 
 def _dot_hover(months: Sequence[str], values: Sequence[int], point: QPointF, state: bool) -> None:
