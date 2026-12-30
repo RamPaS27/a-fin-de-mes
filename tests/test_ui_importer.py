@@ -195,3 +195,40 @@ def test_ai_result_ignored_after_new_generation(qtbot, page):
     page._ai_generation = 5
     page._ai_done(4, SuggestResult(1, 1, 0))
     assert not page.review_button.isVisible()
+
+
+# ------------------------------------------------------------ transferencias tras importar
+def _other_account_with_transfer(conn, tmp_path):
+    """Una cuenta con el ingreso que casa con el «Cajero» (-60,00 € el 4/10/2024) del extracto."""
+    from afm.db.models import NewTransaction
+    from afm.db.transactions import insert_transaction
+    other = services.create_account(conn, "Tarjeta")  # después de «Cuenta corriente»
+    imp = services.create_import(conn, account_id=other.id, filename="x.csv", file_sha256="x" * 64)
+    insert_transaction(conn, NewTransaction(other.id, imp.id, "2024-10-04", 6000, "Ingreso cajero",
+                                            "{}", "k1"))
+
+
+def test_import_mentions_possible_transfers(qtbot, page, conn, account, tmp_path):
+    _other_account_with_transfer(conn, tmp_path)
+    import_file(qtbot, page, make_xlsx(tmp_path / "a.xlsx"))
+    text = page.status.text()
+    assert text.startswith("Importación completada: 4 nuevos y 0 duplicados.")
+    assert ("Hay 1 posible(s) transferencia(s) entre cuentas: revísala(s) en "
+            "Movimientos › Buscar transferencias…") in text
+
+
+def test_import_without_transfers_has_no_notice(qtbot, page, conn, account, tmp_path):
+    import_file(qtbot, page, make_xlsx(tmp_path / "a.xlsx"))
+    assert "transferencia" not in page.status.text()
+
+
+def test_transfer_notice_is_kept_next_to_the_ai_message(qtbot, page, conn, account, tmp_path,
+                                                         monkeypatch):
+    from afm.ai.categorize import SuggestResult
+    _other_account_with_transfer(conn, tmp_path)
+    _import_with_ai(qtbot, page, tmp_path, account, monkeypatch, provider=_FakeProvider(),
+                    suggest=lambda conn, **k: SuggestResult(3, 2, 1))
+    qtbot.waitUntil(lambda: page.review_button.isVisible(), timeout=5000)
+    text = page.status.text()
+    assert "posible(s) transferencia(s)" in text and "2 movimiento" in text
+    assert text.index("transferencia") < text.index("La IA ha propuesto")

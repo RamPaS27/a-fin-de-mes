@@ -16,7 +16,8 @@ from afm.db.transactions import (
     set_transaction_tags,
     transaction_totals,
 )
-from afm.i18n import format_date
+from afm.db.transfers import find_transfer_pairs, get_transfer, link_transfer
+from afm.i18n import format_date, format_money
 from afm.rules import engine
 from afm.ui import messages
 from afm.ui.pages.transactions import (
@@ -38,6 +39,7 @@ from afm.ui.rule_dialog import RuleDialog
 from afm.ui.split_dialog import SplitDialog
 from afm.ui.theme import current_theme
 from afm.ui.transaction_dialogs import CategoryDialog, RawRowDialog, TagsDialog
+from afm.ui.transfer_dialogs import TransferLinkDialog, TransferSuggestionsDialog
 
 TODAY = date(2024, 11, 15)
 
@@ -1240,3 +1242,377 @@ def test_split_edit_refreshes_row_and_totals_bar(page, conn, data, monkeypatch):
     assert page.expense_label.text() == before  # sin filtro de categoría: el movimiento entero
     page.category_combo.setCurrentIndex(page.category_combo.findData(cats["Supermercado"]))
     assert page.expense_label.text() == "Gastos: -20,00\u00a0€"
+
+
+# ------------------------------------------------------------- transferencias
+@pytest.fixture
+def tr_rows(conn, data, page):
+    """Un traspaso exacto (Corriente → Ahorro), un pago con comisión y un movimiento suelto."""
+    _ids, _cats, (a1, a2) = data
+    imp = {a: conn.execute("SELECT id FROM imports WHERE account_id = ?", (a,)).fetchone()[0]
+           for a in (a1, a2)}
+    n = 100
+
+    def add(acc, d, cents, concept):
+        nonlocal n
+        n += 1
+        return insert_transaction(conn, NewTransaction(
+            acc, imp[acc], d, cents, concept, "{}", f"t{n}"))
+
+    rows = {
+        "out": add(a1, "2024-11-10", -50000, "Traspaso a ahorro"),
+        "in": add(a2, "2024-11-10", 50000, "Traspaso desde corriente"),
+        "pay": add(a1, "2024-11-12", -20000, "Pago tarjeta"),
+        "fee": add(a2, "2024-11-13", 19950, "Abono con comisión"),
+        "zero": add(a1, "2024-11-14", 0, "Aviso sin importe"),
+    }
+    page.reload()
+    return rows
+
+
+def actions_of(page, tx_id):
+    menu = page.build_context_menu([page.model.row_of(tx_id)])
+    return {a.text(): a for a in menu.actions() if a.text()}
+
+
+def test_linked_row_shows_icon_and_notice_in_account_column(page, conn, tr_rows):
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    page.reload()
+    out = idx(page, tr_rows["out"], COL_ACCOUNT)
+    assert not out.data(Qt.DecorationRole).isNull()
+    assert out.data(Qt.ToolTipRole).splitlines() == [
+        f"Transferencia con «Ahorro» · {format_date('2024-11-10')} · {format_money(50000)}",
+        "Traspaso desde corriente"]
+    back = idx(page, tr_rows["in"], COL_ACCOUNT)
+    assert back.data(Qt.ToolTipRole).splitlines() == [
+        f"Transferencia con «Corriente» · {format_date('2024-11-10')} · {format_money(-50000)}",
+        "Traspaso a ahorro"]
+    # sin vínculo: ni icono ni aviso
+    free = idx(page, tr_rows["pay"], COL_ACCOUNT)
+    assert free.data(Qt.DecorationRole) is None
+    assert "Transferencia" not in free.data(Qt.ToolTipRole)
+    assert idx(page, tr_rows["out"], COL_CONCEPT).data(Qt.DecorationRole) is None
+
+
+def test_context_menu_changes_with_transfer_state(page, conn, tr_rows, data):
+    acts = actions_of(page, tr_rows["out"])
+    assert acts["Vincular con otro movimiento…"].isEnabled()
+    assert "Ir al movimiento vinculado" not in acts and "Desvincular transferencia" not in acts
+    assert acts["Dividir…"].isEnabled()
+
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    page.reload()
+    acts = actions_of(page, tr_rows["out"])
+    assert "Vincular con otro movimiento…" not in acts
+    assert acts["Ir al movimiento vinculado"].isEnabled()
+    assert acts["Desvincular transferencia"].isEnabled()
+    assert not acts["Dividir…"].isEnabled()
+    assert acts["Dividir…"].toolTip() == "Desvincula la transferencia para poder dividirlo"
+
+    zero = actions_of(page, tr_rows["zero"])["Vincular con otro movimiento…"]
+    assert not zero.isEnabled() and "importe cero" in zero.toolTip()
+
+    ids = data[0]
+    split_merca1(conn, data)
+    page.reload()
+    split_link = actions_of(page, ids["merca1"])["Vincular con otro movimiento…"]
+    assert not split_link.isEnabled() and "dividido" in split_link.toolTip()
+    # varias filas: no hay entradas de transferencia
+    menu = page.build_context_menu([0, 1])
+    assert not any("transferencia" in a.text().lower() or "vincul" in a.text().lower()
+                   for a in menu.actions())
+
+
+def test_link_dialog_lists_candidates_and_marks_exact(qtbot, page, tr_rows, data):
+    _ids, _cats, accounts = data
+    tx = get_transaction_for(page, tr_rows["out"])
+    dlg = TransferLinkDialog(tx, page._db_path, page, accounts={accounts[0]: "Corriente",
+                                                                accounts[1]: "Ahorro"})
+    qtbot.addWidget(dlg)
+    assert dlg.days_spin.value() == 7 and not dlg.no_limit_check.isChecked()
+    assert dlg.concept_label.text() == "Traspaso a ahorro"
+    assert dlg.account_label.text() == "Corriente"
+    assert dlg.amount_label.text() == format_money(-50000)
+    # exacto primero (negrita), luego el del pago con comisión (+3 días)
+    assert dlg.table.rowCount() == 2
+    assert dlg.table.item(0, dlg.COL_CONCEPT).text() == "Traspaso desde corriente"
+    assert dlg.table.item(0, dlg.COL_CONCEPT).font().bold()
+    assert not dlg.table.item(0, dlg.COL_DIFF).icon().isNull()
+    assert dlg.table.item(1, dlg.COL_CONCEPT).text() == "Abono con comisión"
+    assert not dlg.table.item(1, dlg.COL_CONCEPT).font().bold()
+    assert dlg.table.item(1, dlg.COL_DIFF).text() == format_money(30050)
+    assert not dlg.ok_button.isEnabled()
+    dlg.table.selectRow(0)
+    assert dlg.ok_button.isEnabled()
+
+
+def get_transaction_for(page, tx_id):
+    return page.model.transaction_at(page.model.row_of(tx_id))
+
+
+def test_link_dialog_filters_days_unlimited_and_text(qtbot, page, tr_rows, data):
+    tx = get_transaction_for(page, tr_rows["pay"])  # -200,00 € el 12/11
+    dlg = TransferLinkDialog(tx, page._db_path, page)
+    qtbot.addWidget(dlg)
+    dlg.show()
+
+    def names():
+        return [dlg.table.item(r, dlg.COL_CONCEPT).text() for r in range(dlg.table.rowCount())]
+
+    assert names()[0] == "Abono con comisión"
+    dlg.days_spin.setValue(0)
+    assert "Abono con comisión" not in names()
+    dlg.no_limit_check.setChecked(True)
+    assert not dlg.days_spin.isEnabled() and dlg.days() is None
+    assert names() == ["Abono con comisión", "Traspaso desde corriente"]
+    dlg.search_edit.setText("comisión")  # con espera
+    assert len(names()) == 2  # todavía no se ha recalculado
+    qtbot.waitUntil(lambda: names() == ["Abono con comisión"], timeout=2000)
+    dlg.search_edit.setText("zzz")
+    qtbot.waitUntil(lambda: dlg.table.rowCount() == 0, timeout=2000)
+    assert dlg.empty_label.isVisible() and not dlg.ok_button.isEnabled()
+
+
+def test_link_from_dialog_with_exact_amount(page, conn, tr_rows, monkeypatch):
+    def fake_exec(self):
+        assert self.table.rowCount() == 2
+        self.table.selectRow(0)
+        self.accept()
+        return self.result()
+
+    asked = []
+    monkeypatch.setattr(messages, "confirm", lambda p, t, text: asked.append(text) or True)
+    monkeypatch.setattr(TransferLinkDialog, "exec", fake_exec)
+    page.link_transfer(page.model.row_of(tr_rows["out"]))
+    assert not asked  # importe exacto: sin confirmación
+    ref = get_transfer(conn, tr_rows["out"])
+    assert ref is not None and ref.other_id == tr_rows["in"]
+    # las dos filas y la barra de totales se refrescan
+    assert page.model.transaction_at(page.model.row_of(tr_rows["in"])).transfer is not None
+    assert idx(page, tr_rows["out"], COL_ACCOUNT).data(Qt.DecorationRole) is not None
+    assert page.transfer_status_label.text() == "Se ha(n) vinculado 1 transferencia(s)"
+
+
+def test_link_from_dialog_with_different_amount_asks_and_can_refuse(page, conn, tr_rows,
+                                                                    monkeypatch):
+    def fake_exec(self):
+        self.table.selectRow(0)
+        assert self.selected_candidate().amount_diff_cents == 50
+        self.accept()
+        return self.result()
+
+    answers = iter([False, True])
+    asked = []
+    monkeypatch.setattr(messages, "confirm",
+                        lambda p, t, text: asked.append(text) or next(answers))
+    monkeypatch.setattr(TransferLinkDialog, "exec", fake_exec)
+    row = page.model.row_of(tr_rows["pay"])
+    page.link_transfer(row)  # rechaza la confirmación: el diálogo no se acepta
+    assert asked == [
+        f"Los importes no coinciden (diferencia {format_money(50)}). ¿Vincular de todas formas?"]
+    assert get_transfer(conn, tr_rows["pay"]) is None
+
+    def fake_exec_twice(self):
+        self.table.selectRow(0)
+        self.accept()  # rechazada
+        self.accept()  # aceptada
+        return self.result()
+
+    monkeypatch.setattr(TransferLinkDialog, "exec", fake_exec_twice)
+    answers = iter([False, True])
+    page.link_transfer(row)
+    assert len(asked) == 3
+    assert get_transfer(conn, tr_rows["pay"]).other_id == tr_rows["fee"]
+
+
+def test_link_from_dialog_cancel_links_nothing(page, conn, tr_rows, monkeypatch):
+    monkeypatch.setattr(TransferLinkDialog, "exec", lambda self: QDialog.Rejected)
+    page.link_transfer(page.model.row_of(tr_rows["out"]))
+    assert get_transfer(conn, tr_rows["out"]) is None
+
+
+def test_link_failure_is_reported_by_the_model(page, conn, tr_rows, monkeypatch):
+    shown = []
+    monkeypatch.setattr(messages, "warn", lambda p, t, text: shown.append(text))
+    assert not page.model.link_transfer(tr_rows["out"], tr_rows["pay"])  # los dos negativos
+    assert shown and get_transfer(conn, tr_rows["out"]) is None
+
+
+def test_unlink_refreshes_both_rows_and_keeps_categories(page, conn, tr_rows):
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    page.reload()
+    assert idx(page, tr_rows["in"], COL_ACCOUNT).data(Qt.DecorationRole) is not None
+    changed = []
+    page.model.dataChanged.connect(lambda tl, br: changed.append((tl.row(), br.row())))
+    totals = []
+    page.model.totals_changed.connect(lambda: totals.append(1))
+    acts = actions_of(page, tr_rows["out"])
+    acts["Desvincular transferencia"].trigger()
+    assert get_transfer(conn, tr_rows["out"]) is None
+    for key in ("out", "in"):
+        assert idx(page, tr_rows[key], COL_ACCOUNT).data(Qt.DecorationRole) is None
+        assert page.model.row_of(tr_rows[key]) in {r for r, _ in changed}
+    assert totals
+    assert "desvinculada" in page.transfer_status_label.text()
+    assert "Vincular con otro movimiento…" in actions_of(page, tr_rows["out"])
+
+
+def test_goto_linked_selects_row_already_loaded(page, conn, tr_rows):
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    page.reload()
+    page.table.selectRow(page.model.row_of(tr_rows["out"]))
+    actions_of(page, tr_rows["out"])["Ir al movimiento vinculado"].trigger()
+    assert page.selected_rows() == [page.model.row_of(tr_rows["in"])]
+    assert page.period_combo.currentData() == "all"  # no se ha tocado el filtro
+
+
+def test_goto_linked_changes_filter_when_not_loaded(page, conn, tr_rows, data):
+    _ids, _cats, (_a1, a2) = data
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    choose(page.account_combo, "Corriente")  # el otro lado es de Ahorro: no está cargado
+    page.hide_transfers_check.setChecked(False)
+    assert page.model.row_of(tr_rows["in"]) is None
+    page.table.selectRow(page.model.row_of(tr_rows["out"]))
+    actions_of(page, tr_rows["out"])["Ir al movimiento vinculado"].trigger()
+    assert page.account_combo.currentData() == a2
+    assert page.period_combo.currentData() == "range"
+    assert page.from_edit.date().toString("yyyy-MM-dd") == "2024-11-10"
+    assert page.to_edit.date().toString("yyyy-MM-dd") == "2024-11-10"
+    row = page.model.row_of(tr_rows["in"])
+    assert row is not None and page.selected_rows() == [row]
+
+
+def make_suggestions_dialog(qtbot, conn, data, **kw):
+    _ids, _cats, accounts = data
+    dlg = TransferSuggestionsDialog(
+        find_transfer_pairs(conn), accounts={accounts[0]: "Corriente", accounts[1]: "Ahorro"})
+    qtbot.addWidget(dlg)
+    return dlg
+
+
+def add_ambiguous(conn, data):
+    """Dos entradas posibles para una misma salida del mismo día."""
+    _ids, _cats, (a1, a2) = data
+    imp = {a: conn.execute("SELECT id FROM imports WHERE account_id = ?", (a,)).fetchone()[0]
+           for a in (a1, a2)}
+    out = insert_transaction(conn, NewTransaction(a1, imp[a1], "2024-11-08", -7000, "Bizum",
+                                                  "{}", "amb1"))
+    in1 = insert_transaction(conn, NewTransaction(a2, imp[a2], "2024-11-08", 7000, "Ingreso A",
+                                                  "{}", "amb2"))
+    in2 = insert_transaction(conn, NewTransaction(a2, imp[a2], "2024-11-08", 7000, "Ingreso B",
+                                                  "{}", "amb3"))
+    return out, in1, in2
+
+
+def test_suggestions_dialog_checks_only_unique(qtbot, conn, tr_rows, data):
+    add_ambiguous(conn, data)
+    dlg = make_suggestions_dialog(qtbot, conn, data)
+    assert dlg.table.rowCount() == 3
+    state = {(dlg.table.item(r, dlg.COL_OUT_CONCEPT).text(),
+              dlg.table.item(r, dlg.COL_IN_CONCEPT).text()):
+             dlg.table.item(r, dlg.COL_CHECK).checkState() == Qt.Checked
+             for r in range(3)}
+    assert state == {("Traspaso a ahorro", "Traspaso desde corriente"): True,
+                     ("Bizum", "Ingreso A"): False, ("Bizum", "Ingreso B"): False}
+    amb = next(r for r in range(3) if dlg.table.item(r, dlg.COL_IN_CONCEPT).text() == "Ingreso A")
+    assert dlg.table.item(amb, dlg.COL_DATE).toolTip() == \
+        "Hay varias parejas posibles para este movimiento"
+    assert not dlg.table.item(amb, dlg.COL_DATE).icon().isNull()
+    first = next(r for r in range(3)
+                 if dlg.table.item(r, dlg.COL_IN_CONCEPT).text() == "Traspaso desde corriente")
+    assert dlg.table.item(first, dlg.COL_AMOUNT).text() == format_money(50000)
+    assert dlg.table.item(first, dlg.COL_DATE).text() == format_date("2024-11-10")
+    assert dlg.table.item(first, dlg.COL_OUT_ACCOUNT).text() == "Corriente"
+    assert dlg.table.item(first, dlg.COL_IN_ACCOUNT).text() == "Ahorro"
+    assert dlg.selected_pairs() == [(tr_rows["out"], tr_rows["in"])]
+    assert dlg.ok_button.isEnabled() and not dlg.error_label.isVisible()
+
+
+def test_suggestions_dialog_blocks_two_checked_sharing_a_movement(qtbot, conn, tr_rows, data):
+    add_ambiguous(conn, data)
+    dlg = make_suggestions_dialog(qtbot, conn, data)
+    dlg.show()
+    dlg.check_all_button.click()
+    assert len(dlg.selected_pairs()) == 3 and dlg.has_conflict()
+    assert not dlg.ok_button.isEnabled()
+    assert dlg.error_label.isVisible() and "comparten un movimiento" in dlg.error_label.text()
+    assert dlg.error_label.styleSheet()  # color de error del tema
+    # una de las dos ambiguas desmarcada: ya se puede vincular
+    bizum_b = next(r for r in range(3)
+                   if dlg.table.item(r, dlg.COL_IN_CONCEPT).text() == "Ingreso B")
+    dlg.table.item(bizum_b, dlg.COL_CHECK).setCheckState(Qt.Unchecked)
+    assert not dlg.has_conflict() and dlg.ok_button.isEnabled()
+    assert not dlg.error_label.isVisible()
+    dlg.uncheck_all_button.click()
+    assert dlg.selected_pairs() == [] and not dlg.ok_button.isEnabled()
+
+
+def test_suggestions_dialog_without_pairs(qtbot, conn, data):
+    dlg = make_suggestions_dialog(qtbot, conn, data)
+    dlg.show()
+    assert dlg.empty_label.isVisible() and not dlg.table.isVisible()
+    assert dlg.empty_label.text() == \
+        "No se han encontrado transferencias entre cuentas del mismo día"
+    assert not dlg.ok_button.isEnabled()
+
+
+def test_find_transfers_button_links_the_checked(page, conn, tr_rows, data, monkeypatch):
+    add_ambiguous(conn, data)
+    seen = []
+
+    def fake_exec(self):
+        seen.append(self.table.rowCount())
+        return QDialog.Accepted
+
+    monkeypatch.setattr(TransferSuggestionsDialog, "exec", fake_exec)
+    page.find_transfers_button.click()
+    assert seen == [3]
+    assert get_transfer(conn, tr_rows["out"]).other_id == tr_rows["in"]
+    assert page.transfer_status_label.text() == "Se ha(n) vinculado 1 transferencia(s)"
+    assert page.transfer_status_label.isVisible()
+    assert idx(page, tr_rows["in"], COL_ACCOUNT).data(Qt.DecorationRole) is not None
+    # las ambiguas no se marcaron: siguen sin vincular
+    assert conn.execute("SELECT COUNT(*) FROM transfer_links").fetchone()[0] == 1
+
+
+def test_find_transfers_uses_the_period_of_the_filter(page, conn, tr_rows, monkeypatch):
+    seen = []
+    monkeypatch.setattr(TransferSuggestionsDialog, "exec",
+                        lambda self: seen.append(self.table.rowCount()) or QDialog.Rejected)
+    choose(page.period_combo, "Mes anterior")  # octubre: no hay parejas
+    page.find_transfers_button.click()
+    choose(page.period_combo, "Este mes")
+    page.find_transfers_button.click()
+    assert seen == [0, 1]
+    assert conn.execute("SELECT COUNT(*) FROM transfer_links").fetchone()[0] == 0
+
+
+def test_hide_transfers_filter_changes_table_and_totals(page, conn, tr_rows):
+    link_transfer(conn, tr_rows["out"], tr_rows["in"])
+    page.reload()
+    assert not page.current_filter().hide_transfers
+    before = page.model.rowCount()
+    count_before = page.count_label.text()
+    assert page.model.row_of(tr_rows["out"]) is not None
+    page.hide_transfers_check.setChecked(True)
+    assert page.current_filter().hide_transfers
+    assert page.model.rowCount() == before - 2
+    assert page.model.row_of(tr_rows["out"]) is None and page.model.row_of(tr_rows["in"]) is None
+    assert page.count_label.text() != count_before
+    assert page.model.totals == transaction_totals(
+        conn, TransactionFilter(hide_transfers=True))
+    page.hide_transfers_check.setChecked(False)
+    assert page.model.rowCount() == before
+
+
+def test_show_filtered_clears_hide_transfers(page):
+    page.hide_transfers_check.setChecked(True)
+    page.show_filtered(uncategorized=True)
+    assert not page.hide_transfers_check.isChecked()
+    assert not page.current_filter().hide_transfers
+
+
+def test_toolbar_texts(page):
+    assert page.find_transfers_button.text() == "Buscar transferencias…"
+    assert not page.find_transfers_button.icon().isNull()
+    assert page.hide_transfers_check.text() == "Ocultar transferencias entre cuentas"

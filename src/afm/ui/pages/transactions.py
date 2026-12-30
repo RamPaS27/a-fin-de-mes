@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 
 from afm.ai import categorize
 from afm.ai import config as ai_config
-from afm.db import services, splits, transactions
+from afm.db import services, splits, transactions, transfers
 from afm.db.connection import transaction as db_transaction
 from afm.db.models import Account, Category, Tag, Transaction, TransactionFilter, TransactionTotals
 from afm.db.splits import REMAINDER, NewSplit, SplitLine, split_lines
@@ -75,6 +75,7 @@ from afm.ui.transaction_dialogs import (
     TagsDialog,
     fill_category_combo,
 )
+from afm.ui.transfer_dialogs import TransferLinkDialog, TransferSuggestionsDialog
 from afm.ui.widgets.buttons import make_button, page_header
 from afm.ui.workers import TaskRunner
 
@@ -148,6 +149,7 @@ class TransactionsModel(QAbstractTableModel):
         self._rule_icon = QIcon()
         self._manual_icon = QIcon()
         self._split_icon = icon("scissors")  # se recolorea solo con la paleta
+        self._transfer_icon = icon("arrow-left-right")
         self._ai_icons: dict[str, QIcon] = {}
         self._build_badges()
         theme_manager().theme_changed.connect(self._theme_changed)
@@ -300,6 +302,31 @@ class TransactionsModel(QAbstractTableModel):
 
         return self._write([tx_id], action)
 
+    def link_transfer(self, tx_a: int, tx_b: int) -> bool:
+        """Vincula dos movimientos como transferencia entre cuentas."""
+        return self.link_transfers([(tx_a, tx_b)])
+
+    def link_transfers(self, pairs: Sequence[tuple[int, int]]) -> bool:
+        """Vincula varias parejas a la vez: si una falla no se vincula ninguna."""
+        def action(conn: sqlite3.Connection) -> None:
+            for a, b in pairs:
+                transfers.link_transfer(conn, a, b)
+
+        return self._write([i for pair in pairs for i in pair], action)
+
+    def unlink_transfer(self, tx_id: int) -> bool:
+        """Quita el vínculo del movimiento; se refrescan los dos lados."""
+        row = self.row_of(tx_id)
+        ref = self.rows[row].transfer if row is not None else None
+        ids = [tx_id] if ref is None else [tx_id, ref.other_id]
+        return self._write(ids, lambda c: transfers.unlink_transfer(c, tx_id))
+
+    def transfer_suggestions(self, date_from: str | None = None, date_to: str | None = None
+                             ) -> list[transfers.TransferSuggestion]:
+        """Parejas de movimientos del mismo día e importe opuesto entre cuentas distintas."""
+        with open_db(self._db_path) as conn:
+            return transfers.find_transfer_pairs(conn, date_from=date_from, date_to=date_to)
+
     def accept_ai(self, tx_ids: Sequence[int]) -> bool:
         """Da por buenas las categorías propuestas por la IA (pasan a «manual»)."""
         return self._write(tx_ids, lambda c: transactions.accept_ai_categories(c, tx_ids))
@@ -370,7 +397,21 @@ class TransactionsModel(QAbstractTableModel):
     def split_lines_of(self, tx: Transaction) -> list[SplitLine]:
         return split_lines(tx.amount_cents, tx.category_id, tx.splits)
 
+    def transfer_text(self, tx: Transaction) -> str:
+        """Aviso de un movimiento vinculado (vacío si no lo está): «Transferencia con «cuenta» ·
+        fecha · importe» y, en otra línea, el concepto del otro movimiento."""
+        ref = tx.transfer
+        if ref is None:
+            return ""
+        acc = self.accounts.get(ref.other_account_id)
+        head = self.tr("Transferencia con «{}» · {} · {}").format(
+            acc.name if acc else "", format_date(ref.other_op_date[:10]),
+            format_money(ref.other_amount_cents))
+        return f"{head}\n{ref.other_concept}"
+
     def _tooltip(self, tx: Transaction, col: int) -> str:
+        if col == COL_ACCOUNT and tx.transfer is not None:
+            return self.transfer_text(tx)
         if col == COL_CATEGORY and tx.splits:
             return "\n".join(self.split_line_text(ln) for ln in self.split_lines_of(tx))
         lines = [self.tr("Concepto original: {}").format(tx.original_concept)]
@@ -400,6 +441,8 @@ class TransactionsModel(QAbstractTableModel):
                     COL_CATEGORY: tx.category_id or NO_CATEGORY,
                     COL_TAGS: [t.id for t in tx.tags]}.get(col)
         if role == Qt.DecorationRole:
+            if col == COL_ACCOUNT and tx.transfer is not None:
+                return self._transfer_icon
             if col == COL_CATEGORY and tx.splits:
                 return self._split_icon
             if col == COL_CATEGORY and tx.category_source == "ai":
@@ -618,6 +661,13 @@ class TransactionsPage(QWidget):
             tooltip=self.tr("Pide a la IA la categoría de los movimientos sin categoría "
                             "del filtro actual"))
         self.ai_suggest_button.setVisible(False)
+        self.hide_transfers_check = QCheckBox(self.tr("Ocultar transferencias entre cuentas"))
+        self.find_transfers_button = make_button(
+            self.tr("Buscar transferencias…"), "arrow-left-right",
+            tooltip=self.tr("Propone vincular los movimientos del mismo día e importe opuesto "
+                            "entre cuentas distintas, dentro del periodo del filtro"))
+        self.transfer_status_label = QLabel()
+        self.transfer_status_label.setVisible(False)
         self.ai_status_label = QLabel()
         self.ai_status_label.setVisible(False)
         self._ai_runner = TaskRunner(self)
@@ -636,6 +686,11 @@ class TransactionsPage(QWidget):
         row2.addWidget(self.original_check)
         row2.addWidget(self.ai_suggest_button)
         row2.addWidget(self.ai_status_label)
+        row3 = QHBoxLayout()
+        row3.addWidget(self.hide_transfers_check)
+        row3.addWidget(self.find_transfers_button)
+        row3.addWidget(self.transfer_status_label)
+        row3.addStretch(1)
 
         # --- tabla
         self.table = TransactionsView()
@@ -670,6 +725,7 @@ class TransactionsPage(QWidget):
         layout.addWidget(heading)
         layout.addLayout(row1)
         layout.addLayout(row2)
+        layout.addLayout(row3)
         layout.addWidget(self.table, 1)
         layout.addLayout(bottom)
 
@@ -690,6 +746,8 @@ class TransactionsPage(QWidget):
         self.to_edit.dateChanged.connect(self._filters_changed)
         self.uncategorized_check.toggled.connect(self._filters_changed)
         self.pending_review_check.toggled.connect(self._filters_changed)
+        self.hide_transfers_check.toggled.connect(self._filters_changed)
+        self.find_transfers_button.clicked.connect(lambda: self.find_transfers())
         self.ai_suggest_button.clicked.connect(lambda: self.suggest_with_ai())
         self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
         self.original_check.toggled.connect(self.model.set_show_original)
@@ -761,7 +819,8 @@ class TransactionsPage(QWidget):
             uncategorized=self.uncategorized_check.isChecked(),
             pending_review=self.pending_review_check.isChecked(),
             tag_id=self.tag_combo.currentData(), text=self.search_edit.text().strip() or None,
-            kind=self.kind_combo.currentData())
+            kind=self.kind_combo.currentData(),
+            hide_transfers=self.hide_transfers_check.isChecked())
 
     def reload(self) -> None:
         """Aplica los filtros actuales y vuelve a cargar la tabla."""
@@ -799,6 +858,7 @@ class TransactionsPage(QWidget):
             self.kind_combo.setCurrentIndex(max(self.kind_combo.findData(kind), 0))
             self.uncategorized_check.setChecked(uncategorized)
             self.pending_review_check.setChecked(pending_review)
+            self.hide_transfers_check.setChecked(False)
             self.search_edit.setText(text or "")
             self.category_combo.setCurrentIndex(
                 max(self.category_combo.findData(category_id if category_id is not None
@@ -859,6 +919,7 @@ class TransactionsPage(QWidget):
         if not rows:
             return None
         menu = QMenu(self)
+        menu.setToolTipsVisible(True)  # los avisos de las acciones desactivadas
         many = len(rows) > 1
         restore = menu.addMenu(self.tr("Restaurar original"))
         for text, fields in ((self.tr("Concepto"), ["concept"]),
@@ -879,6 +940,11 @@ class TransactionsPage(QWidget):
             split.setEnabled(bool(tx.splits) or tx.amount_cents != 0)
             if tx.splits:
                 menu.addAction(self.tr("Quitar división"), lambda: self.remove_split(rows[0]))
+            if tx.transfer is not None:
+                split.setEnabled(False)
+                split.setToolTip(self.tr("Desvincula la transferencia para poder dividirlo"))
+            menu.addSeparator()
+            self._add_transfer_actions(menu, rows[0], tx)
         menu.addSeparator()
         validate: QAction = menu.addAction(
             self.tr("Validar categorías de la selección") if many else self.tr("Validar categoría"),
@@ -897,6 +963,22 @@ class TransactionsPage(QWidget):
         rule.setEnabled(not many)
         raw.setEnabled(not many)
         return menu
+
+    def _add_transfer_actions(self, menu: QMenu, row: int, tx: Transaction) -> None:
+        if tx.transfer is not None:
+            menu.addAction(self.tr("Ir al movimiento vinculado"), lambda: self.goto_linked(row))
+            menu.addAction(self.tr("Desvincular transferencia"), lambda: self.unlink_transfer(row))
+            return
+        link: QAction = menu.addAction(self.tr("Vincular con otro movimiento…"),
+                                       lambda: self.link_transfer(row))
+        if tx.splits:
+            link.setEnabled(False)
+            link.setToolTip(self.tr("Un movimiento dividido no se puede vincular: quita antes "
+                                    "la división"))
+        elif tx.amount_cents == 0:
+            link.setEnabled(False)
+            link.setToolTip(self.tr("Un movimiento de importe cero no puede ser una "
+                                    "transferencia"))
 
     # --------------------------------------------------------- acciones
     def restore_original(self, rows: Sequence[int], fields: Sequence[str]) -> None:
@@ -935,6 +1017,63 @@ class TransactionsPage(QWidget):
 
     def remove_split(self, row: int) -> None:
         self.model.set_splits(self.model.transaction_at(row).id, [])
+
+    # ------------------------------------------------------- transferencias
+    def _account_names(self) -> dict[int, str]:
+        return {a.id: a.name for a in self.model.accounts.values()}
+
+    def _set_transfer_status(self, text: str) -> None:
+        self.transfer_status_label.setText(text)
+        self.transfer_status_label.setVisible(bool(text))
+        messages.set_message_style(self.transfer_status_label, "success" if text else "")
+
+    def _transfers_linked(self, n: int) -> None:
+        self._set_transfer_status(self.tr("Se ha(n) vinculado %n transferencia(s)", "", n))
+
+    def link_transfer(self, row: int) -> None:
+        """Elige en un diálogo el otro lado de la transferencia del movimiento y los vincula."""
+        tx = self.model.transaction_at(row)
+        dlg = TransferLinkDialog(tx, self._db_path, self, accounts=self._account_names())
+        if dlg.exec() != QDialog.Accepted:
+            return
+        other_id = dlg.selected_transaction_id()
+        if other_id is not None and self.model.link_transfer(tx.id, other_id):
+            self._transfers_linked(1)
+
+    def unlink_transfer(self, row: int) -> None:
+        if self.model.unlink_transfer(self.model.transaction_at(row).id):
+            self._set_transfer_status(self.tr("Transferencia desvinculada"))
+
+    def goto_linked(self, row: int) -> None:
+        """Selecciona el otro lado de la transferencia; si no está cargado en la tabla, muestra
+        solo los movimientos de su día y su cuenta."""
+        ref = self.model.transaction_at(row).transfer
+        if ref is None:
+            return
+        target = self.model.row_of(ref.other_id)
+        if target is None:
+            day = ref.other_op_date[:10]
+            self.show_filtered(date_from=day, date_to=day, account_id=ref.other_account_id)
+            target = self.model.row_of(ref.other_id)
+            while target is None and self.model.canFetchMore():
+                self.model.fetchMore()
+                target = self.model.row_of(ref.other_id)
+        if target is None:
+            return
+        self.table.selectRow(target)
+        self.table.scrollTo(self.model.index(target, COL_DATE), QAbstractItemView.PositionAtCenter)
+
+    def find_transfers(self) -> None:
+        """Propone las parejas del periodo del filtro actual y vincula las que se marquen."""
+        f = self.current_filter()
+        dlg = TransferSuggestionsDialog(
+            self.model.transfer_suggestions(f.date_from, f.date_to), self,
+            accounts=self._account_names())
+        if dlg.exec() != QDialog.Accepted:
+            return
+        pairs = dlg.selected_pairs()
+        if pairs and self.model.link_transfers(pairs):
+            self._transfers_linked(len(pairs))
 
     # ------------------------------------------------------------------- IA
     def _ai_available(self) -> bool:

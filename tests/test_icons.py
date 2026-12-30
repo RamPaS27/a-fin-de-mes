@@ -57,6 +57,7 @@ REQUIRED = [
     "link",
     "unlink",
     "circle-check",
+    "arrow-left-right",
 ]
 
 

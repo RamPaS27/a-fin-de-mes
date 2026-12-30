@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from afm.ai.categorize import suggest_categories
 from afm.ai.config import make_provider
 from afm.db import services, transactions
+from afm.db.transfers import find_transfer_pairs
 from afm.i18n import format_date
 from afm.importing import pipeline
 from afm.ui import messages
@@ -141,12 +142,19 @@ class ImporterPage(QWidget):
     def _imported(self, import_id: int) -> None:
         with open_db(self._db_path) as conn:
             record = services.get_import(conn, import_id)
+            pairs = len(find_transfer_pairs(conn, import_id=import_id))
         self._ai_generation += 1
         self.review_button.hide()
+        parts = []
         if record is not None:
-            self._set_status(self.tr(
-                "Importación completada: {} nuevos y {} duplicados.").format(
-                    record.rows_new, record.rows_duplicate))
+            parts.append(self.tr("Importación completada: {} nuevos y {} duplicados.").format(
+                record.rows_new, record.rows_duplicate))
+        if pairs:  # forma parte del mensaje base: el de la IA se añade detrás
+            parts.append(self.tr(
+                "Hay %n posible(s) transferencia(s) entre cuentas: revísala(s) en "
+                "Movimientos › Buscar transferencias…", "", pairs))
+        if parts:
+            self._set_status(" ".join(parts))
         self.refresh()
         self._start_ai(import_id)
 
