@@ -18,8 +18,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCharts import QChartView
 from PySide6.QtCore import QEvent, QLocale, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QIcon
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -55,6 +56,7 @@ from afm.analytics import (
     detect_recurring,
     exclude_recurring,
     export_month_close,
+    forecast,
     include_recurring,
     linear_trend,
     month_close_report,
@@ -71,6 +73,8 @@ from afm.analytics.common import (
     month_key,
     nature_label,
 )
+from afm.analytics.fixed import status_label
+from afm.analytics.forecast import Forecast
 from afm.analytics.report import TOP_CONCEPTS
 from afm.analytics.summary import Baseline, Comparison
 from afm.db import services
@@ -85,6 +89,7 @@ from afm.ui.charts import (
     Slice,
     build_category_columns,
     build_donut,
+    build_forecast_chart,
     build_savings_line,
     build_stacked_months,
     build_top_bars,
@@ -96,7 +101,7 @@ from afm.ui.charts import (
 )
 from afm.ui.dbaccess import open_db
 from afm.ui.icons import color_dot_icon, icon, sparkline_icon
-from afm.ui.theme import current_theme
+from afm.ui.theme import current_theme, theme_manager
 from afm.ui.widgets.buttons import make_button, page_header
 
 ALL_CATEGORIES = "all"  # dato del selector de categoría de «Tendencias»
@@ -319,6 +324,7 @@ class AnalysisPage(QWidget):
         self._report: MonthCloseReport | None = None
         self._theme = ChartTheme.from_palette(self.palette())
         self._recurring: list[RecurringCharge] = []
+        self._forecast_months = 12  # meses de la previsión
 
         heading = page_header(self.title, "chart-pie")
 
@@ -361,6 +367,7 @@ class AnalysisPage(QWidget):
         self.tabs = QTabWidget()
         self._build_close_tab()
         self._build_trends_tab()
+        self._build_forecast_tab()
         self._build_recurring_tab()
         self._build_nature_tab()
         self._build_top_tab()
@@ -386,6 +393,7 @@ class AnalysisPage(QWidget):
         self.year_spin.valueChanged.connect(self._selection_changed)
         self.range_combo.currentIndexChanged.connect(self._selection_changed)
         self.accounts_button.changed.connect(self._selection_changed)
+        theme_manager().theme_changed.connect(self._theme_changed)
 
         self._building = False
         self.refresh()
@@ -553,6 +561,45 @@ class AnalysisPage(QWidget):
         self._trends: TrendsResult | None = None
         self._trend_current_excluded = False
 
+    def _build_forecast_tab(self) -> None:
+        self.fixed_year_card = StatCard(self.tr("Gastos fijos al año"))
+        self.provision_card = StatCard(self.tr("Aparta al mes"))
+        self.provision_card.setToolTip(self.tr(
+            "Lo que habría que reservar cada mes para cubrir los gastos fijos del año"))
+        self.forecast_savings_card = StatCard(self.tr("Ahorro previsto en 12 meses"))
+        cards = QHBoxLayout()
+        for c in (self.fixed_year_card, self.provision_card, self.forecast_savings_card):
+            for lbl in (c.delta3_label, c.delta12_label):
+                lbl.hide()  # estas tarjetas no comparan con medias
+            cards.addWidget(c)
+
+        self.forecast_history_label = QLabel()
+        self.forecast_history_label.setWordWrap(True)
+        self.forecast_unlinked_label = QLabel()
+        self.forecast_unlinked_label.setWordWrap(True)
+        messages.set_message_style(self.forecast_unlinked_label, "warning")
+        self.forecast_unlinked_label.hide()
+
+        self.forecast_view = QChartView()
+        self.forecast_view.setRenderHint(QPainter.Antialiasing)
+        self.forecast_view.setMinimumHeight(320)
+        self.forecast_table = _table(
+            [self.tr("Mes"), self.tr("Gastos fijos"), self.tr("Ingresos fijos"),
+             self.tr("Gastos variables"), self.tr("Ingresos variables"), self.tr("Ahorro"),
+             self.tr("Acumulado")])
+        self.forecast_table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.forecast_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+
+        content = QWidget()
+        lay = QVBoxLayout(content)
+        lay.addLayout(cards)
+        lay.addWidget(self.forecast_history_label)
+        lay.addWidget(self.forecast_unlinked_label)
+        lay.addWidget(self.forecast_view, 1)
+        lay.addWidget(self.forecast_table)
+        self.tabs.addTab(_scroll(content), self.tr("Previsión"))
+        self._forecast: Forecast | None = None
+
     def _build_recurring_tab(self) -> None:
         self.recurring_total_label = QLabel()
         self.recurring_total_label.setTextFormat(Qt.RichText)
@@ -650,6 +697,7 @@ class AnalysisPage(QWidget):
             if first is None:
                 self._report = None
                 self._trends = None
+                self._forecast = None
                 self.period_label.clear()
                 self._body.setCurrentWidget(self.empty_label)
                 self.empty_label.setStyleSheet(f"color: {self._theme.text_secondary};")
@@ -668,6 +716,7 @@ class AnalysisPage(QWidget):
             trends_hasta, self._trend_current_excluded = self._trends_until(hasta)
             self._trends = category_trends(conn, desde, trends_hasta, cuentas, RECENT_MONTHS)
             self._report = month_close_report(conn, year, month, cuentas)
+            self._forecast = forecast(conn, self._forecast_months, cuentas, hoy=self._today())
             baselines = category_averages(conn, year, month, 3, cuentas)
             series = monthly_series(conn, desde, hasta, "categoria", cuentas)
             totals = monthly_totals(conn, desde, hasta, cuentas)
@@ -682,9 +731,86 @@ class AnalysisPage(QWidget):
             month_short(desde[:7]), month_short(hasta[:7])))
         self._update_close(self._report, baselines)
         self._update_trends(series, [t.savings_cents for t in totals], [t.month for t in totals])
+        self._update_forecast(self._forecast)
         self._update_recurring()
         self._update_nature(nature)
         self._update_top(top)
+
+    # ----------------------------------------------------------- previsión
+    def _theme_changed(self, *_args: Any) -> None:
+        """Con otro tema se recalcula la previsión (colores de tarjetas, tabla y gráfico)."""
+        if self._building or self._refreshing:
+            return
+        with open_db(self._db_path) as conn:
+            cuentas = self.accounts_button.selected()
+            if first_month_with_data(conn, cuentas) is None:
+                return
+            self._forecast = forecast(conn, self._forecast_months, cuentas, hoy=self._today())
+        self._theme = ChartTheme.from_palette(self.palette())
+        self._update_forecast(self._forecast)
+
+    @staticmethod
+    def _month_label(key: str) -> str:
+        """``2027-01`` → «ene 2027»."""
+        name = QLocale().monthName(int(key[5:7]), QLocale.ShortFormat)
+        return f"{name.rstrip('.').lower()} {key[:4]}"
+
+    @staticmethod
+    def _occurrences_tip(items: list[Any], sign: int) -> str:
+        """Una línea por ocurrencia: «concepto: importe (estado)»."""
+        return "\n".join(
+            f"{o.item.concept}: {format_money(sign * o.amount_cents)} ({status_label(o.status)})"
+            for o in items)
+
+    def _update_forecast(self, fc: Forecast | None) -> None:
+        if fc is None:
+            return
+        theme = current_theme()
+        self.fixed_year_card.set_values(format_money(fc.annual_fixed_expenses_cents), "", "")
+        self.provision_card.set_values(format_money(fc.monthly_provision_cents), "", "")
+        total = fc.months[-1].cumulative_cents if fc.months else 0
+        self.forecast_savings_card.set_values(format_money(total), "", "")
+        self.forecast_savings_card.value_label.setStyleSheet(
+            f"color: {theme.income if total >= 0 else theme.expense};")
+
+        n = len(fc.history_months)
+        self.forecast_history_label.setText(
+            self.tr("Medias de gasto e ingreso variable calculadas con %n mes(es) completos",
+                    None, n) if n else
+            self.tr("Aún no hay meses completos con datos: la previsión solo incluye los "
+                    "gastos fijos"))
+        self.forecast_history_label.setStyleSheet(f"color: {theme.text_secondary};")
+        self.forecast_unlinked_label.setVisible(fc.unlinked_past > 0)
+        self.forecast_unlinked_label.setText(self.tr(
+            "%n pago(s) fijo(s) de los últimos 12 meses sin vincular: la media de gasto "
+            "variable puede estar inflada. Vincúlalos en «Gastos fijos».", None, fc.unlinked_past))
+
+        self.forecast_view.setChart(build_forecast_chart(fc.months, theme=self._theme))
+
+        table = self.forecast_table
+        table.setRowCount(len(fc.months))
+        for row, m in enumerate(fc.months):
+            fixed_exp = [o for o in m.items if o.item.amount_cents < 0]
+            fixed_inc = [o for o in m.items if o.item.amount_cents > 0]
+            cells = [
+                _item(self._month_label(m.month)),
+                _item(format_money(m.fixed_expenses_cents), right=True),
+                _item(format_money(m.fixed_income_cents), right=True),
+                _item(format_money(m.variable_expenses_cents), right=True),
+                _item(format_money(m.variable_income_cents), right=True),
+                _item(format_money(m.savings_cents), right=True,
+                      color=theme.income if m.savings_cents >= 0 else theme.expense),
+                _item(format_money(m.cumulative_cents), right=True,
+                      color=theme.income if m.cumulative_cents >= 0 else theme.expense),
+            ]
+            cells[1].setToolTip(self._occurrences_tip(fixed_exp, -1))
+            cells[2].setToolTip(self._occurrences_tip(fixed_inc, 1))
+            for col, cell in enumerate(cells):
+                table.setItem(row, col, cell)
+        table.resizeRowsToContents()
+        height = (table.horizontalHeader().height() + 2 * table.frameWidth() + 4
+                  + sum(table.rowHeight(r) for r in range(table.rowCount())))
+        table.setFixedHeight(height)  # sin barra propia: el gráfico se queda con lo que sobre
 
     # --------------------------------------------------------- cierre de mes
     def _delta_line(self, baseline: Baseline | None, months: int, up_is_good: bool,

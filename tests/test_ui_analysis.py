@@ -8,20 +8,22 @@ from PySide6.QtCharts import QLineSeries, QPieSeries, QScatterSeries, QStackedBa
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor
 
-from afm.analytics import category_trends, list_recurring_exclusions
+from afm.analytics import category_trends, forecast, list_recurring_exclusions
 from afm.analytics.common import first_month_with_data
-from afm.db import services
+from afm.db import fixed, services
 from afm.db.connection import connect
+from afm.db.models import NewTransaction
+from afm.db.transactions import insert_transaction
 from afm.i18n import format_money
 from afm.ui import messages
-from afm.ui.charts import BarGroup, ChartTheme, fold_series, nice_axis
+from afm.ui.charts import BarGroup, ChartTheme, build_forecast_chart, fold_series, nice_axis
 from afm.ui.icons import sparkline_icon
 from afm.ui.pages.analysis import AnalysisPage, TransactionsRequest
-from afm.ui.theme import current_theme
+from afm.ui.theme import current_theme, theme_manager
 from tests.test_analytics import Book, build
 
 TODAY = date(2026, 12, 31)
-TABS = ["Cierre de mes", "Tendencias", "Recurrentes", "Necesario vs prescindible", "Top gastos"]
+TABS = ["Cierre de mes", "Tendencias", "Previsión", "Recurrentes", "Necesario vs prescindible", "Top gastos"]
 
 
 @pytest.fixture
@@ -356,7 +358,7 @@ def test_sparkline_icon():
 
 # --------------------------------------------------------------- recurrentes
 def test_recurring_table(page):
-    page.tabs.setCurrentIndex(2)
+    page.tabs.setCurrentIndex(3)
     t = page.recurring_table
     rows = {t.item(r, 0).text().split()[0]: r for r in range(t.rowCount())}
     assert "NETFLIX.COM" in rows and "ALQUILER" in rows
@@ -405,14 +407,14 @@ def test_recurring_empty_message(qtbot, db_path, conn):
     p = AnalysisPage(db_path, today=lambda: TODAY)
     qtbot.addWidget(p)
     p.show()
-    p.tabs.setCurrentIndex(2)
+    p.tabs.setCurrentIndex(3)
     assert p.recurring_empty.isVisible() and not p.recurring_table.isVisible()
     assert "No se han detectado" in p.recurring_empty.text()
 
 
 # ------------------------------------------------ necesario vs prescindible
 def test_nature_tab(page):
-    page.tabs.setCurrentIndex(3)
+    page.tabs.setCurrentIndex(4)
     sets = bar_sets(page.nature_panel)
     assert [s.label() for s in sets] == ["Necesario", "Prescindible", "Sin clasificar"]
     assert sets[0].count() == 12
@@ -429,7 +431,7 @@ def test_nature_tab(page):
 
 # ---------------------------------------------------------------- top gastos
 def test_top_tab(page, requests):
-    page.tabs.setCurrentIndex(4)
+    page.tabs.setCurrentIndex(5)
     t = page.top_table
     assert t.rowCount() == 10
     assert t.item(0, 0).text() == "ALQUILER PISO 12/2026 REF 8813" or t.rowCount() > 0
@@ -585,3 +587,159 @@ def test_trend_combo_lists_subcategories_and_draws_series(sub_page, subs):
     sets = bar_sets(page.trend_panel)
     assert [b.label() for b in sets] == ["Vivienda › Alquiler"]
     assert sum(sets[0].at(i) for i in range(sets[0].count())) > 0
+
+
+# ----------------------------------------------------------------- previsión
+@pytest.fixture
+def fixed_items(conn, book):
+    """Seguro del coche (marzo y septiembre, cuenta «Corriente») y una paga extra en junio."""
+    car = fixed.create_fixed_item(conn, "Seguro coche", -48000, [3, 9], day=10,
+                                  account_id=book.acc.id)
+    bonus = fixed.create_fixed_item(conn, "Paga extra", 100000, [6], day=15,
+                                    start_month="2026-12")
+    return car, bonus
+
+
+def forecast_row(page, key):
+    """Fila de la tabla de previsión de un mes (``YYYY-MM``)."""
+    first = page._forecast.months[0].month
+    return (int(key[:4]) - int(first[:4])) * 12 + int(key[5:]) - int(first[5:])
+
+
+def test_forecast_tab_is_after_trends(page):
+    names = [page.tabs.tabText(i) for i in range(page.tabs.count())]
+    assert names.index("Previsión") == names.index("Tendencias") + 1
+
+
+def test_forecast_cards_and_table(page, conn, fixed_items):
+    page.refresh()
+    fc = forecast(conn, 12, None, hoy=TODAY)
+    assert fc.annual_fixed_expenses_cents == 96000 and fc.monthly_provision_cents == 8000
+    assert page.fixed_year_card.value_label.text() == format_money(96000)
+    assert page.provision_card.value_label.text() == format_money(8000)
+    assert page.provision_card.toolTip() == (
+        "Lo que habría que reservar cada mes para cubrir los gastos fijos del año")
+    total = fc.months[-1].cumulative_cents
+    assert page.forecast_savings_card.value_label.text() == format_money(total)
+    assert page.forecast_savings_card.value_label.styleSheet() == (
+        f"color: {current_theme().income if total >= 0 else current_theme().expense};")
+    assert fc.history_months == tuple(f"2026-{m:02d}" for m in range(6, 12))
+    assert "6 mes(es) completos" in page.forecast_history_label.text()
+
+    t = page.forecast_table
+    assert t.rowCount() == 12 and t.columnCount() == 7
+    assert [t.horizontalHeaderItem(c).text() for c in range(7)] == [
+        "Mes", "Gastos fijos", "Ingresos fijos", "Gastos variables", "Ingresos variables",
+        "Ahorro", "Acumulado"]
+    assert [t.item(r, 0).text() for r in (0, 1, 12 - 1)] == ["dic 2026", "ene 2027", "nov 2027"]
+    theme = current_theme()
+    for r, m in enumerate(fc.months):
+        values = (m.fixed_expenses_cents, m.fixed_income_cents, m.variable_expenses_cents,
+                  m.variable_income_cents, m.savings_cents, m.cumulative_cents)
+        for col, cents in enumerate(values, start=1):
+            assert t.item(r, col).text() == format_money(cents)
+            assert t.item(r, col).textAlignment() & Qt.AlignRight
+            assert not t.item(r, col).flags() & Qt.ItemIsEditable
+        for col, cents in ((5, m.savings_cents), (6, m.cumulative_cents)):
+            assert t.item(r, col).foreground().color() == QColor(
+                theme.income if cents >= 0 else theme.expense)
+    mar, jun = forecast_row(page, "2027-03"), forecast_row(page, "2027-06")
+    assert t.item(mar, 1).text() == format_money(48000)
+    assert plain(t.item(mar, 1).toolTip()) == f"Seguro coche: {plain(format_money(48000))} (Pendiente)"
+    assert t.item(mar, 2).toolTip() == ""
+    assert t.item(jun, 2).text() == format_money(100000)
+    assert plain(t.item(jun, 2).toolTip()) == f"Paga extra: {plain(format_money(100000))} (Pendiente)"
+    assert t.item(forecast_row(page, "2027-02"), 1).toolTip() == ""
+
+
+def test_forecast_chart_series(page, conn, fixed_items):
+    page.refresh()
+    fc = forecast(conn, 12, None, hoy=TODAY)
+    chart = page.forecast_view.chart()
+    bars = next(s for s in chart.series() if isinstance(s, QStackedBarSeries))
+    assert [b.label() for b in bars.barSets()] == ["Gastos fijos", "Gastos variables"]
+    assert [bars.barSets()[0].at(i) for i in range(12)] == [m.fixed_expenses_cents for m in fc.months]
+    assert [bars.barSets()[1].at(i) for i in range(12)] == [m.variable_expenses_cents for m in fc.months]
+    line = next(s for s in chart.series() if isinstance(s, QLineSeries))
+    assert line.name() == "Ahorro acumulado"
+    assert [line.at(i).y() for i in range(12)] == [m.cumulative_cents for m in fc.months]
+    assert len(chart.axes(Qt.Vertical)) == 2  # el de las columnas y el propio de la línea
+    assert chart.legend().isVisible()
+
+
+def test_build_forecast_chart_standalone(qtbot, conn, fixed_items):
+    fc = forecast(conn, 3, None, hoy=TODAY)
+    chart = build_forecast_chart(fc.months)
+    assert len([s for s in chart.series() if isinstance(s, QStackedBarSeries)]) == 1
+    assert build_forecast_chart([]).series()  # sin meses tampoco falla
+
+
+def test_forecast_unlinked_warning(page, book, conn, fixed_items):
+    car, _bonus = fixed_items
+    page.tabs.setCurrentIndex(2)
+    page.refresh()
+    assert page._forecast.unlinked_past == 2  # marzo y septiembre de 2026
+    label = page.forecast_unlinked_label
+    assert label.isVisible()
+    assert label.text() == (
+        "2 pago(s) fijo(s) de los últimos 12 meses sin vincular: la media de gasto variable "
+        "puede estar inflada. Vincúlalos en «Gastos fijos».")
+    assert f"color: {current_theme().warning}" in label.styleSheet()
+    fixed.link_occurrence(conn, car.id, "2026-03", book.add(date(2026, 3, 10), -48000, "SEGURO COCHE"))
+    page.refresh()
+    assert label.isVisible()  # queda septiembre
+    assert "1 pago(s)" in label.text()
+    fixed.link_occurrence(conn, car.id, "2026-09", book.add(date(2026, 9, 10), -48000, "SEGURO COCHE"))
+    page.refresh()
+    assert not label.isVisible()
+
+
+def test_forecast_history_message_without_complete_months(qtbot, db_path, conn):
+    acc = services.create_account(conn, "Única")
+    imp = services.create_import(conn, account_id=acc.id, filename="a", file_sha256="a")
+    insert_transaction(conn, NewTransaction(acc.id, imp.id, "2026-12-05", -1000, "X", "{}", "k1"))
+    fixed.create_fixed_item(conn, "Seguro", -12000, [12], day=20)
+    p = AnalysisPage(db_path, today=lambda: TODAY)
+    qtbot.addWidget(p)
+    p.show()
+    assert p.forecast_history_label.text() == (
+        "Aún no hay meses completos con datos: la previsión solo incluye los gastos fijos")
+    assert p.forecast_table.item(0, 1).text() == format_money(12000)
+    assert p.forecast_table.item(0, 3).text() == format_money(0)
+
+
+def test_forecast_follows_account_filter(page, book, conn, fixed_items):
+    mar = forecast_row(page, "2027-03")
+    page.refresh()
+    assert page.forecast_table.item(mar, 1).text() == format_money(48000)
+    page.accounts_button.select([book.acc2.id])  # «Ahorro»: el seguro del coche es de «Corriente»
+    fc = forecast(conn, 12, [book.acc2.id], hoy=TODAY)
+    assert fc.annual_fixed_expenses_cents == 0
+    assert page.fixed_year_card.value_label.text() == format_money(0)
+    assert page.forecast_table.item(mar, 1).text() == format_money(0)
+    assert page.forecast_table.item(forecast_row(page, "2027-06"), 2).text() == format_money(100000)
+    assert page.forecast_savings_card.value_label.text() == format_money(fc.months[-1].cumulative_cents)
+    assert page._forecast.history_months == fc.history_months
+    page.accounts_button.select(None)
+    assert page.fixed_year_card.value_label.text() == format_money(96000)
+    assert page.forecast_table.item(mar, 1).text() == format_money(48000)
+
+
+def test_forecast_ignores_month_selector(page, fixed_items):
+    page.refresh()
+    before = [page.forecast_table.item(r, 0).text() for r in range(12)]
+    page.set_month(2026, 3)
+    assert [page.forecast_table.item(r, 0).text() for r in range(12)] == before
+    assert before[0] == "dic 2026"
+
+
+def test_forecast_recalculates_on_show_and_theme_change(page, conn, fixed_items):
+    page.refresh()
+    assert page.fixed_year_card.value_label.text() == format_money(96000)
+    page.hide()
+    fixed.create_fixed_item(conn, "Impuesto", -10000, [10])
+    page.show()  # volver a mostrar la página relee los datos
+    assert page.fixed_year_card.value_label.text() == format_money(106000)
+    fixed.create_fixed_item(conn, "Tasa", -5000, [11])
+    theme_manager().theme_changed.emit(current_theme())
+    assert page.fixed_year_card.value_label.text() == format_money(111000)

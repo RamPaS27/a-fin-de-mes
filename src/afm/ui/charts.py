@@ -40,10 +40,11 @@ from PySide6.QtCharts import (
     QStackedBarSeries,
     QValueAxis,
 )
-from PySide6.QtCore import QLocale, QMargins, QPointF, Qt
-from PySide6.QtGui import QColor, QCursor, QPainter, QPalette, QPen
+from PySide6.QtCore import QCoreApplication, QLocale, QMargins, QPointF, Qt
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QLabel, QStackedLayout, QToolTip, QWidget
 
+from afm.analytics.forecast import ForecastMonth
 from afm.i18n import format_money, tr
 
 _CTX = "Gráficos"
@@ -131,6 +132,20 @@ def hide_tooltip() -> None:
     QToolTip.hideText()
 
 
+def style_chart(chart: QChart, theme: ChartTheme, title: str = "") -> None:
+    """Fondo, márgenes, título y leyenda (oculta) de un gráfico según el tema."""
+    chart.setBackgroundBrush(QColor(theme.surface))
+    chart.setBackgroundPen(Qt.NoPen)
+    chart.setBackgroundRoundness(0)
+    chart.setMargins(QMargins(4, 4, 4, 4))
+    chart.setTitle(title)
+    chart.setTitleBrush(QColor(theme.text))
+    legend = chart.legend()
+    legend.setVisible(False)
+    legend.setAlignment(Qt.AlignBottom)
+    legend.setLabelColor(QColor(theme.text_secondary))
+
+
 # ------------------------------------------------------------------- panel
 class ChartPanel(QWidget):
     """Un `QChartView` con un mensaje de «sin datos» que lo sustituye cuando está vacío."""
@@ -165,16 +180,7 @@ class ChartPanel(QWidget):
         for axis in chart.axes():
             chart.removeAxis(axis)
             axis.deleteLater()
-        chart.setBackgroundBrush(QColor(theme.surface))
-        chart.setBackgroundPen(Qt.NoPen)
-        chart.setBackgroundRoundness(0)
-        chart.setMargins(QMargins(4, 4, 4, 4))
-        chart.setTitle(title)
-        chart.setTitleBrush(QColor(theme.text))
-        legend = chart.legend()
-        legend.setVisible(False)
-        legend.setAlignment(Qt.AlignBottom)
-        legend.setLabelColor(QColor(theme.text_secondary))
+        style_chart(chart, theme, title)
         self.message.setStyleSheet(f"color: {theme.text_secondary};")
         self._stack.setCurrentWidget(self.view)
         return chart
@@ -426,6 +432,73 @@ def _dot_hover(months: Sequence[str], values: Sequence[int], point: QPointF, sta
         return
     i = min(max(round(point.x()), 0), len(months) - 1)
     show_tooltip(f"{month_title(months[i])}\n{tr(_CTX, 'Ahorro')}: {format_money(values[i])}")
+
+
+# ------------------------------------------------------------------ previsión
+def build_forecast_chart(months: Sequence[ForecastMonth], *,
+                         theme: ChartTheme | None = None) -> QChart:
+    """Previsión: columnas apiladas de gastos fijos y variables por mes y, sobre ellas, el ahorro
+    acumulado como línea con su propio eje a la derecha."""
+    theme = theme or ChartTheme.from_palette(QGuiApplication.palette())
+    keys = [m.month for m in months]
+    fixed = BarGroup("fixed", QCoreApplication.translate("Gráficos", "Gastos fijos"),
+                     theme.series_1, [m.fixed_expenses_cents for m in months], clickable=False)
+    variable = BarGroup("variable", QCoreApplication.translate("Gráficos", "Gastos variables"),
+                        theme.series_2, [m.variable_expenses_cents for m in months],
+                        clickable=False)
+    totals = [a + b for a, b in zip(fixed.values_cents, variable.values_cents)]
+    cumulative = [m.cumulative_cents for m in months]
+
+    chart = QChart()
+    chart.setAnimationOptions(QChart.NoAnimation)
+    style_chart(chart, theme)
+    bars = QStackedBarSeries()
+    bars.setBarWidth(0.62)
+    for g in (fixed, variable):
+        bar_set = QBarSet(g.label)
+        bar_set.append([float(v) for v in g.values_cents])
+        bar_set.setColor(QColor(g.color))
+        bar_set.setPen(QPen(QColor(theme.surface), SURFACE_GAP))
+        bar_set.hovered.connect(partial(_stack_hover, g, keys, totals))
+        bars.append(bar_set)
+    chart.addSeries(bars)
+    x = month_axis(chart, theme, keys)
+    y = money_axis(chart, theme, 0, max(totals, default=0))
+    _attach(bars, x, y)
+
+    line = QLineSeries()
+    line.setName(QCoreApplication.translate("Gráficos", "Ahorro acumulado"))
+    line.setPen(QPen(QColor(theme.text), LINE_WIDTH, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    dots = QScatterSeries()
+    dots.setMarkerSize(MARKER_SIZE)
+    dots.setColor(QColor(theme.text))
+    dots.setPen(QPen(QColor(theme.surface), SURFACE_GAP))
+    for i, v in enumerate(cumulative):
+        line.append(QPointF(i, v))
+        dots.append(QPointF(i, v))
+    dots.hovered.connect(partial(_cumulative_hover, keys, cumulative))
+    chart.addSeries(line)
+    chart.addSeries(dots)
+    y2 = money_axis(chart, theme, min(cumulative, default=0), max(cumulative, default=0),
+                    alignment=Qt.AlignRight)
+    y2.setGridLineVisible(False)  # la rejilla es la del eje de las columnas
+    _attach(line, x, y2)
+    _attach(dots, x, y2)
+    legend = chart.legend()
+    legend.setVisible(True)
+    for marker in legend.markers(dots):  # los puntos no llevan leyenda propia
+        marker.setVisible(False)
+    return chart
+
+
+def _cumulative_hover(months: Sequence[str], values: Sequence[int], point: QPointF,
+                      state: bool) -> None:
+    if not state:
+        hide_tooltip()
+        return
+    i = min(max(round(point.x()), 0), len(months) - 1)
+    label = QCoreApplication.translate("Gráficos", "Ahorro acumulado")
+    show_tooltip(f"{month_title(months[i])}\n{label}: {format_money(values[i])}")
 
 
 # ------------------------------------------------------------ barras horizontales

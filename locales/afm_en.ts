@@ -697,25 +697,25 @@ Detalles en el registro:
         <location filename="../src/afm/analytics/fixed.py" line="48"/>
         <source>Gastos fijos</source>
         <comment>Pagado</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fixed expenses</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/fixed.py" line="49"/>
         <source>Gastos fijos</source>
         <comment>Omitido</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fixed expenses</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/fixed.py" line="50"/>
         <source>Gastos fijos</source>
         <comment>Pendiente</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fixed expenses</translation>
     </message>
     <message>
         <location filename="../src/afm/analytics/fixed.py" line="51"/>
         <source>Gastos fijos</source>
         <comment>Vencido</comment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fixed expenses</translation>
     </message>
 </context>
 <context>
@@ -764,13 +764,13 @@ Detalles en el registro:
 <context>
     <name>AccountFilter</name>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="252"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="264"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="257"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="269"/>
         <source>Todas las cuentas</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="268"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="273"/>
         <source>%n cuenta(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1039,23 +1039,23 @@ Detalles en el registro:
 <context>
     <name>AnalysisPage</name>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="313"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="318"/>
         <source>Análisis</source>
         <translation type="unfinished">Analysis</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="329"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="335"/>
         <source>Mes anterior</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="332"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="338"/>
         <source>Mes siguiente</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="342"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="513"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="348"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="521"/>
         <source>Últimos %n meses</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1063,286 +1063,359 @@ Detalles en el registro:
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="348"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="354"/>
         <source>Mes:</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Month:</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="352"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="358"/>
         <source>Rango:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="355"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="361"/>
         <source>Cuentas:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="369"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="376"/>
         <source>Todavía no hay movimientos que analizar.
 Importa un extracto bancario en «Importar» y aquí verás tus gráficos.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="453"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="461"/>
         <source>Ingresos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="454"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="462"/>
         <source>Gastos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="455"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="463"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="588"/>
         <source>Ahorro</source>
-        <translation type="unfinished"></translation>
+        <translation>Savings</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="456"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="464"/>
         <source>Tasa de ahorro</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="461"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="825"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="469"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="951"/>
         <source>Exportar cierre a Excel</source>
         <translation>Export month-end to Excel</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="471"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="510"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="479"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="518"/>
         <source>Categoría</source>
         <translation type="unfinished">Category</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="471"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="563"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="606"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="479"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="610"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="653"/>
         <source>Importe</source>
         <translation type="unfinished">Amount</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="471"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="479"/>
         <source>% del gasto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="472"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="480"/>
         <source>Media 3 meses</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="472"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="480"/>
         <source>Diferencia</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Difference</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="474"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="482"/>
         <source>Doble clic para ver los movimientos del mes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="491"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="499"/>
         <source>Anomalías del mes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="493"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="501"/>
         <source>Cierre de mes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="511"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="519"/>
         <source>Evolución</source>
         <translation>History</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="511"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="519"/>
         <source>Gasto mes a mes en el rango elegido; el punto marca el último mes.</source>
         <translation>Spending month by month over the chosen range; the dot marks the last month.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="512"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="520"/>
         <source>Tipo</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="514"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="522"/>
         <source>Gasto medio mensual en la ventana reciente.</source>
         <translation>Average monthly spending in the recent window.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="515"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="523"/>
         <source>Meses anteriores</source>
         <translation>Previous months</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="516"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="524"/>
         <source>Gasto medio mensual de los meses anteriores del rango, desde el primer movimiento.</source>
         <translation>Average monthly spending over the earlier months of the range, from the first transaction.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="518"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="526"/>
         <source>Cambio al mes</source>
         <translation>Change per month</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="518"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="526"/>
         <source>Diferencia entre la media reciente y la anterior.</source>
         <translation>Difference between the recent and the previous average.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="519"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="527"/>
         <source>Cambio</source>
         <translation>Change</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="519"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="527"/>
         <source>Diferencia en porcentaje sobre la media anterior.</source>
         <translation>Difference as a percentage of the previous average.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="520"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="528"/>
         <source>Tendencia</source>
         <translation>Trend</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="521"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="529"/>
         <source>Sube o baja si el cambio supera el 10 % de la media anterior (y 5 €).</source>
         <translation>Rising or falling if the change exceeds 10% of the previous average (and €5).</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="530"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="538"/>
         <source>Clic en una fila para ver esa categoría en el gráfico de abajo; doble clic para abrir sus movimientos del rango.</source>
         <translation>Click a row to see that category in the chart below; double-click to open its transactions for the range.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="537"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="545"/>
         <source>Cómo cambia cada categoría</source>
         <translation>How each category is changing</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="543"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="551"/>
         <source>Ver:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="549"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="557"/>
         <source>Tendencias</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="559"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="606"/>
         <source>Mostrar los marcados como no recurrentes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="560"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1096"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="607"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1222"/>
         <source>Marcar como no recurrente</source>
         <translation>Mark as non-recurring</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="563"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="606"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="610"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="653"/>
         <source>Concepto</source>
         <translation type="unfinished">Description</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="563"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="610"/>
         <source>Periodicidad</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="564"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="611"/>
         <source>Coste mensual</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="564"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="611"/>
         <source>Coste anual</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="564"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="611"/>
         <source>Próximo cargo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="565"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="612"/>
         <source>Aviso</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="567"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="614"/>
         <source>No se han detectado cargos recurrentes.
 Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales necesitan unos 26 meses de historial.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="587"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="634"/>
         <source>Recurrentes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="594"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="587"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="641"/>
         <source>Mes</source>
-        <translation type="unfinished"></translation>
+        <translation>Month</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="594"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="565"/>
+        <source>Gastos fijos al año</source>
+        <translation>Fixed expenses per year</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="566"/>
+        <source>Aparta al mes</source>
+        <translation>Set aside per month</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="568"/>
+        <source>Lo que habría que reservar cada mes para cubrir los gastos fijos del año</source>
+        <translation>What you would need to set aside each month to cover the year&apos;s fixed expenses</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="569"/>
+        <source>Ahorro previsto en 12 meses</source>
+        <translation>Expected savings in 12 months</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="587"/>
+        <source>Gastos fijos</source>
+        <translation>Fixed expenses</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="587"/>
+        <source>Ingresos fijos</source>
+        <translation>Fixed income</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="588"/>
+        <source>Gastos variables</source>
+        <translation>Variable expenses</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="588"/>
+        <source>Ingresos variables</source>
+        <translation>Variable income</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="589"/>
+        <source>Acumulado</source>
+        <translation>Cumulative</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="600"/>
+        <source>Previsión</source>
+        <translation>Forecast</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="641"/>
         <source>Necesario</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="594"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="641"/>
         <source>Prescindible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="595"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="642"/>
         <source>Sin clasificar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="595"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="642"/>
         <source>Total</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="595"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="642"/>
         <source>% prescindible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="602"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="649"/>
         <source>Necesario vs prescindible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="606"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="653"/>
         <source>Movimientos</source>
         <translation type="unfinished">Transactions</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="608"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="655"/>
         <source>Doble clic para ver los movimientos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="613"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="660"/>
         <source>Top gastos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="681"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="730"/>
         <source>Periodo: {} – {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="692"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="715"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="778"/>
+        <source>Medias de gasto e ingreso variable calculadas con %n mes(es) completos</source>
+        <translation>
+            <numerusform>Variable expense and income averages calculated over %n complete month</numerusform>
+            <numerusform>Variable expense and income averages calculated over %n complete months</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/pages/analysis.py" line="780"/>
+        <source>Aún no hay meses completos con datos: la previsión solo incluye los gastos fijos</source>
+        <translation>There are no complete months with data yet: the forecast only includes fixed expenses</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/analysis.py" line="785"/>
+        <source>%n pago(s) fijo(s) de los últimos 12 meses sin vincular: la media de gasto variable puede estar inflada. Vincúlalos en «Gastos fijos».</source>
+        <translation>
+            <numerusform>%n fixed payment from the last 12 months is not linked: the variable expense average may be inflated. Link it in “Fixed expenses”.</numerusform>
+            <numerusform>%n fixed payments from the last 12 months are not linked: the variable expense average may be inflated. Link them in “Fixed expenses”.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/afm/ui/pages/analysis.py" line="818"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="841"/>
         <source>frente a la media de %n meses</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1350,72 +1423,72 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="734"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="860"/>
         <source>Sin gastos en este mes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="775"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="901"/>
         <source>Total del mes: {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="782"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="908"/>
         <source>▲ {name}: {amount} este mes frente a una media de {mean} ({excess} más)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="789"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="915"/>
         <source>▲ {date} · {concept}: {amount}, {ratio} veces la mediana de «{category}» ({median})</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="797"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="923"/>
         <source>Sin anomalías este mes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="825"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="951"/>
         <source>Libro de Excel (*.xlsx)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="835"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="961"/>
         <source>No se ha podido exportar el cierre</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="837"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="963"/>
         <source>Cierre exportado a {}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="849"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="975"/>
         <source>Todas las categorías (apiladas)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="867"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="993"/>
         <source>Ahorro mensual (ingresos − gastos)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="871"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="997"/>
         <source>Sin movimientos en el periodo.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="875"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1001"/>
         <source>{} – {}</source>
         <translation>{} – {}</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="894"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1020"/>
         <source>Hace falta más historial para ver tendencias: amplía el rango.</source>
         <translation>More history is needed to see trends: widen the range.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="896"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1022"/>
         <source>Media de los últimos %n meses ({recent}) frente a la del mes anterior ({previous}).</source>
         <translation>
             <numerusform>Average of the last %n months ({recent}) compared with the previous month ({previous}).</numerusform>
@@ -1423,7 +1496,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="901"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1027"/>
         <source>Media de los últimos %n meses ({recent}) frente a la de los {k} anteriores ({previous}).</source>
         <translation>
             <numerusform>Average of the last %n months ({recent}) compared with the {k} before ({previous}).</numerusform>
@@ -1431,32 +1504,32 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="906"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1032"/>
         <source>El mes en curso no cuenta porque aún no ha terminado.</source>
         <translation>The current month is not counted because it has not finished yet.</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="912"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1038"/>
         <source>{name} ({amount}/mes)</source>
         <translation>{name} ({amount}/month)</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="923"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1049"/>
         <source>Gastas más en: {}</source>
         <translation>You spend more on: {}</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="925"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1051"/>
         <source>Gastas menos en: {}</source>
         <translation>You spend less on: {}</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="927"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1053"/>
         <source>Sin cambios destacables en tus categorías.</source>
         <translation>No notable changes in your categories.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/afm/ui/pages/analysis.py" line="933"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1059"/>
         <source>&lt;b&gt;Ahorro&lt;/b&gt;: media de {amount} al mes en los últimos %n meses</source>
         <translation>
             <numerusform>&lt;b&gt;Savings&lt;/b&gt;: average of {amount} a month over the last %n months</numerusform>
@@ -1464,104 +1537,104 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         </translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="936"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1062"/>
         <source>{delta} frente a los meses anteriores ({previous})</source>
         <translation>{delta} compared with the previous months ({previous})</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="940"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1066"/>
         <source>Tasa de ahorro: {}</source>
         <translation>Savings rate: {}</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="944"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1070"/>
         <source>({delta} frente a la anterior, {previous})</source>
         <translation>({delta} compared with the previous one, {previous})</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="951"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1077"/>
         <source>▲ Sube</source>
         <translation>▲ Rising</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="951"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1077"/>
         <source>▼ Baja</source>
         <translation>▼ Falling</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="952"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1078"/>
         <source>＝ Estable</source>
         <translation>＝ Steady</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="953"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1079"/>
         <source>Nueva</source>
         <translation type="unfinished">New</translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1016"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1132"/>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1165"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1142"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1258"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1291"/>
         <source>Sin gastos en el periodo.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1022"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1148"/>
         <source>Gasto mensual por categoría</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1051"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1177"/>
         <source>&lt;b&gt;Suscripciones y cargos recurrentes:&lt;/b&gt; {month} al mes · {year} al año ({count} detectados)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1055"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1181"/>
         <source>Semanal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1055"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1181"/>
         <source>Mensual</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1056"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1182"/>
         <source>Trimestral</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1056"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1182"/>
         <source>Anual</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1071"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1197"/>
         <source>Marcado como no recurrente</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1074"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1200"/>
         <source>▲ Sube un {pct} ({old} → {new})</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1095"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1221"/>
         <source>Volver a marcar como recurrente</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1116"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1242"/>
         <source>&lt;b&gt;Gasto prescindible:&lt;/b&gt; {pct} del gasto del periodo ({amount} de {total})</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1128"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1254"/>
         <source>Gasto mensual por tipo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/afm/ui/pages/analysis.py" line="1130"/>
+        <location filename="../src/afm/ui/pages/analysis.py" line="1256"/>
         <source>&lt;b&gt;Gasto prescindible:&lt;/b&gt; —</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1586,7 +1659,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/banks.py" line="112"/>
         <source>No se ha podido completar la operación</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">The operation could not be completed</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/banks.py" line="129"/>
@@ -2144,7 +2217,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="235"/>
         <source>Cuenta</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Account</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="284"/>
@@ -2217,7 +2290,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/fixed_dialog.py" line="121"/>
         <source>Cualquiera</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Any</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/fixed_dialog.py" line="135"/>
@@ -2596,7 +2669,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     </message>
     <message>
         <location filename="../src/afm/ui/fixed_link_dialog.py" line="204"/>
-        <location filename="../src/afm/ui/fixed_link_dialog.py" line="213"/>
+        <location filename="../src/afm/ui/fixed_link_dialog.py" line="215"/>
         <source>Vincular</source>
         <translation>Link</translation>
     </message>
@@ -2619,6 +2692,25 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
         <location filename="../src/afm/ui/fixed_link_dialog.py" line="205"/>
         <source>Movimiento</source>
         <translation>Transaction</translation>
+    </message>
+</context>
+<context>
+    <name>Gráficos</name>
+    <message>
+        <location filename="../src/afm/ui/charts.py" line="444"/>
+        <source>Gastos fijos</source>
+        <translation>Fixed expenses</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/charts.py" line="446"/>
+        <source>Gastos variables</source>
+        <translation>Variable expenses</translation>
+    </message>
+    <message>
+        <location filename="../src/afm/ui/charts.py" line="470"/>
+        <location filename="../src/afm/ui/charts.py" line="500"/>
+        <source>Ahorro acumulado</source>
+        <translation>Cumulative savings</translation>
     </message>
 </context>
 <context>
@@ -2690,7 +2782,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="52"/>
         <source>Cuenta</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Account</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/importer.py" line="52"/>
@@ -2787,7 +2879,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/main_window.py" line="61"/>
         <source>Gastos fijos</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Fixed expenses</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/main_window.py" line="63"/>
@@ -2974,7 +3066,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="766"/>
         <source>Estado</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Status</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="766"/>
@@ -3024,7 +3116,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="781"/>
         <source>Nuevo</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">New</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/import_wizard.py" line="781"/>
@@ -3954,7 +4046,7 @@ Hacen falta al menos 3 cargos regulares y de importe parecido; los anuales neces
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="146"/>
         <source>Cuenta</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Account</translation>
     </message>
     <message>
         <location filename="../src/afm/ui/pages/transactions.py" line="146"/>
