@@ -123,13 +123,18 @@ def get_splits_many(conn: sqlite3.Connection, tx_ids: Iterable[int]) -> dict[int
 def set_splits(conn: sqlite3.Connection, tx_id: int, parts: Sequence[NewSplit]) -> list[Split]:
     """Sustituye las partes del movimiento (atómico). Con una lista vacía quita la división.
 
-    Valida con `validate_splits`; `ValueError` si el movimiento no existe. Las notas vacías se
+    Valida con `validate_splits`; `ValueError` si el movimiento no existe o si está vinculado
+    como transferencia y se intenta dividirlo. Las notas vacías se
     guardan como NULL. Devuelve las partes guardadas.
     """
     parts = list(parts)
     row = conn.execute("SELECT amount_cents FROM transactions WHERE id = ?", (tx_id,)).fetchone()
     if row is None:
         raise ValueError("El movimiento no existe")
+    if parts and conn.execute("SELECT 1 FROM v_transfer_tx WHERE transaction_id = ?",
+                              (tx_id,)).fetchone():
+        raise ValueError("No se puede dividir un movimiento vinculado como transferencia: "
+                         "desvincúlalo antes")
     validate_splits(row[0], parts)
     for p in parts:
         if p.category_id is not None and (isinstance(p.category_id, bool)

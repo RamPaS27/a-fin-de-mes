@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from afm.db.splits import Split
+    from afm.db.transfers import TransferRef
 
 NATURES = ("necesario", "prescindible", "ingreso", "transferencia", "sin_clasificar")
 
@@ -149,6 +150,8 @@ class Transaction:
     tags: list[TagRef] = field(default_factory=list)
     # Partes de la división virtual (vacía si no está dividido); ver `afm.db.splits`.
     splits: list[Split] = field(default_factory=list)
+    # El otro lado de su vínculo de transferencia (None si no está vinculado); ver `afm.db.transfers`.
+    transfer: TransferRef | None = None
 
     @classmethod
     def from_row(cls, r: sqlite3.Row) -> Transaction:
@@ -187,6 +190,7 @@ class TransactionFilter:
     text: str | None = None
     kind: str | None = None  # 'income' (importe > 0), 'expense' (importe < 0) o None (todos)
     pending_review: bool = False  # solo los de categoría propuesta por la IA sin revisar
+    hide_transfers: bool = False  # oculta los vinculados como transferencia entre cuentas
 
 
 @dataclass(frozen=True, slots=True)

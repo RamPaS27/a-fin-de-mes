@@ -303,7 +303,28 @@ CREATE TABLE fixed_item_links (
 );
 """
 
-MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5, _V6, _V7]
+# V8: vínculos de transferencia entre cuentas. Un movimiento negativo (`out_tx_id`) se empareja con
+# uno positivo de otra cuenta (`in_tx_id`); ninguno de los dos cuenta como ingreso ni gasto.
+# Cada movimiento está como mucho en un vínculo (UNIQUE en ambos lados) y, si se borra, el vínculo
+# desaparece en cascada. `v_transfer_tx` da una fila por cada lado (out→in e in→out).
+# IMPORTANTE: si un paso futuro rehace `transactions`, la migración ya desactiva las claves
+# foráneas (no se borran vínculos), pero debe respetar el nombre de la tabla.
+_V8 = """
+CREATE TABLE transfer_links (
+    id        INTEGER PRIMARY KEY,
+    out_tx_id INTEGER NOT NULL UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
+    in_tx_id  INTEGER NOT NULL UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
+    CHECK (out_tx_id <> in_tx_id)
+);
+
+CREATE VIEW v_transfer_tx AS
+SELECT out_tx_id AS transaction_id, in_tx_id AS other_id, id AS link_id FROM transfer_links
+UNION ALL
+SELECT in_tx_id, out_tx_id, id FROM transfer_links;
+"""
+
+MIGRATIONS: list[str] = [_V1, _V2, _V3, _V4, _V5, _V6, _V7, _V8]
 LATEST_VERSION = len(MIGRATIONS)
 
 

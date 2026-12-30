@@ -3,7 +3,7 @@
 Cada mes previsto suma los gastos fijos (ocurrencias de `afm.analytics.fixed`, con el importe
 real si están pagadas y el estimado si no; las omitidas no cuentan) y la media de lo variable
 (ingresos y gastos de los últimos meses completos, sin los movimientos vinculados a un gasto
-fijo y sin transferencias). Los gastos y los ingresos se devuelven en positivo.
+fijo y sin transferencias, ni de categoría ni vinculadas entre cuentas). Los gastos y los ingresos se devuelven en positivo.
 """
 from __future__ import annotations
 

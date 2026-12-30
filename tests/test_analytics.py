@@ -686,8 +686,8 @@ def test_export_sheets_show_split_lines(conn, split_book, tmp_path):
     csv_path = export_transactions(conn, tmp_path / "todo.csv")
     text = csv_path.read_text(encoding="utf-8-sig").splitlines()
     k = next(n for n, line in enumerate(text) if ";HIPERMERCADO;" in line)
-    assert ";Dividido;" in text[k] and text[k].endswith(";-100,00;")
-    assert text[k + 1].split(";") == ["", "", "", "↳ Parte 1", "Cine", "", "-30,00", "palomitas"]
+    assert ";Dividido;" in text[k] and text[k].endswith(";-100,00;;")
+    assert text[k + 1].split(";") == ["", "", "", "↳ Parte 1", "Cine", "", "-30,00", "palomitas", ""]
     assert text[k + 4].split(";")[3:7] == ["↳ Resto", "Comida", "", "-40,00"]
     xlsx = load_workbook(export_transactions(conn, tmp_path / "todo.xlsx")).active
     vals = [[c.value for c in row] for row in xlsx.iter_rows(min_row=2)]

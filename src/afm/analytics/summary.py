@@ -62,7 +62,8 @@ def monthly_totals(conn: sqlite3.Connection, desde: DateLike, hasta: DateLike,
     """Ingresos y gastos de cada mes del rango (los meses sin movimientos salen a cero).
 
     Ingreso = importe positivo; gasto = importe negativo (en positivo). Las devoluciones
-    cuentan, pues, como ingreso. Las transferencias no cuentan. Los movimientos divididos
+    cuentan, pues, como ingreso. Las transferencias no cuentan (ni las de categoría «transferencia»
+    ni los movimientos vinculados como transferencia entre cuentas). Los movimientos divididos
     suman sus partes y su resto (salvo las de transferencia) y cuentan una vez en `n_transactions`.
     """
     rows = query(

@@ -76,6 +76,11 @@ def _lines(t: Transaction) -> list[tuple[str, SplitLine]]:
     return out
 
 
+def _transfer_with(t: Transaction, accounts: dict[int, str]) -> str:
+    """Nombre de la otra cuenta si el movimiento está vinculado como transferencia; si no, vacío."""
+    return accounts.get(t.transfer.other_account_id, "") if t.transfer else ""
+
+
 def _widths(ws: Worksheet, widths: Sequence[int]) -> None:
     for i, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
@@ -179,7 +184,7 @@ def _movements_sheet(ws: Worksheet, conn: sqlite3.Connection, year: int, month: 
     wanted = None if cuentas is None else set(cuentas)
     _header(ws, 1, [tr(_CTX, "Fecha"), tr(_CTX, "Cuenta"), tr(_CTX, "Concepto"),
                     tr(_CTX, "Categoría"), tr(_CTX, "Tipo"), tr(_CTX, "Etiquetas"),
-                    tr(_CTX, "Importe"), tr(_CTX, "Notas")])
+                    tr(_CTX, "Importe"), tr(_CTX, "Notas"), tr(_CTX, "Transferencia con")])
     txs = transactions.list_transactions(conn, TransactionFilter(date_from=first, date_to=last),
                                          newest_first=False)
     row = 1
@@ -199,6 +204,7 @@ def _movements_sheet(ws: Worksheet, conn: sqlite3.Connection, year: int, month: 
         _put(ws, row, 6, ", ".join(g.name for g in t.tags))
         _put(ws, row, 7, _money(t.amount_cents), fmt=MONEY_FORMAT)
         _put(ws, row, 8, t.notes or "")
+        _put(ws, row, 9, _transfer_with(t, accounts))
         for label, line in _lines(t):  # partes y resto, debajo del movimiento
             lcat = categories.get(line.category_id) if line.category_id is not None else None
             row += 1
@@ -208,8 +214,8 @@ def _movements_sheet(ws: Worksheet, conn: sqlite3.Connection, year: int, month: 
             _put(ws, row, 7, _money(line.amount_cents), fmt=MONEY_FORMAT)
             _put(ws, row, 8, line.notes or "")
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:H{max(row, 2)}"
-    _widths(ws, [12, 18, 48, 22, 16, 24, 14, 30])
+    ws.auto_filter.ref = f"A1:I{max(row, 2)}"
+    _widths(ws, [12, 18, 48, 22, 16, 24, 14, 30, 18])
 
 
 def export_month_close(conn: sqlite3.Connection, year: int, month: int, path: Path | str,
@@ -221,7 +227,8 @@ def export_month_close(conn: sqlite3.Connection, year: int, month: int, path: Pa
     La hoja de movimientos incluye todos los del mes (también las transferencias, que no cuentan
     en el resumen) de las cuentas indicadas (``None`` = todas). Un movimiento dividido pone
     «Dividido» en la categoría y lleva debajo sus partes y su resto («↳»), con su importe y su
-    categoría.
+    categoría. La columna «Transferencia con» lleva el nombre de la otra cuenta si el movimiento
+    está vinculado como transferencia (vacía si no).
     """
     report = report or month_close_report(conn, year, month, cuentas)
     names = {a.id: a.name for a in services.list_accounts(conn)}
@@ -243,7 +250,8 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
     """Exporta todos los movimientos a .csv (UTF-8 con BOM, «;») o .xlsx según la extensión.
 
     Columnas: fecha, cuenta, concepto original, concepto mostrado, categoría, etiquetas,
-    importe (euros con dos decimales) y notas. Un movimiento dividido pone «Dividido» en la
+    importe (euros con dos decimales), notas y «Transferencia con» (la otra cuenta si el
+    movimiento está vinculado como transferencia). Un movimiento dividido pone «Dividido» en la
     categoría y lleva debajo una fila por parte y por resto («↳ Parte 1», «↳ Resto»), con su
     importe, su categoría y su nota."""
     out = Path(path)
@@ -251,7 +259,7 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
     categories = {c.id: c.name for c in services.list_categories(conn, include_archived=True)}
     headers = [tr(_CTX, "Fecha"), tr(_CTX, "Cuenta"), tr(_CTX, "Concepto original"),
                tr(_CTX, "Concepto mostrado"), tr(_CTX, "Categoría"), tr(_CTX, "Etiquetas"),
-               tr(_CTX, "Importe"), tr(_CTX, "Notas")]
+               tr(_CTX, "Importe"), tr(_CTX, "Notas"), tr(_CTX, "Transferencia con")]
     txs = transactions.list_transactions(conn, newest_first=False)
     xlsx = out.suffix.lower() == ".xlsx"
     def money(cents: int) -> Decimal | str:
@@ -266,10 +274,11 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
         rows.append([date.fromisoformat(t.op_date) if xlsx else t.op_date,
                      accounts.get(t.account_id, ""), t.original_concept, t.display_concept,
                      split_label() if t.splits else category(t.category_id),
-                     ", ".join(g.name for g in t.tags), money(t.amount_cents), t.notes or ""])
+                     ", ".join(g.name for g in t.tags), money(t.amount_cents), t.notes or "",
+                     _transfer_with(t, accounts)])
         for label, line in _lines(t):
             rows.append([None if xlsx else "", "", "", label, category(line.category_id), "",
-                         money(line.amount_cents), line.notes or ""])
+                         money(line.amount_cents), line.notes or "", ""])
     if xlsx:
         wb = Workbook()
         ws = wb.active
@@ -281,7 +290,7 @@ def export_transactions(conn: sqlite3.Connection, path: Path | str) -> Path:
                     continue
                 _put(ws, r, c, v, fmt=DATE_FORMAT if c == 1 else MONEY_FORMAT if c == 7 else None)
         ws.freeze_panes = "A2"
-        _widths(ws, [12, 18, 48, 40, 22, 24, 14, 30])
+        _widths(ws, [12, 18, 48, 40, 22, 24, 14, 30, 18])
         wb.save(out)
     else:
         with open(out, "w", newline="", encoding="utf-8-sig") as f:

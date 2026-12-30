@@ -1,7 +1,8 @@
 """Cálculos de análisis (sin interfaz, todo en céntimos).
 
 Todas las funciones reciben la conexión SQLite, excluyen los movimientos de categorías con
-naturaleza «transferencia» y aceptan `cuentas` (ids de cuenta; ``None`` = todas).
+naturaleza «transferencia» y los vinculados como transferencia entre cuentas (aunque tengan
+otra categoría y se filtre una sola cuenta) y aceptan `cuentas` (ids de cuenta; ``None`` = todas).
 """
 from afm.analytics.anomalies import Anomalies, CategoryAnomaly, TransactionAnomaly, detect_anomalies
 from afm.analytics.export import export_month_close

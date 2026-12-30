@@ -608,7 +608,7 @@ def test_migration_v6_to_v7_adds_fixed_tables(tmp_path):
     _v6_database(db)
     c = connect(db)
     try:
-        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 7
+        assert c.execute("PRAGMA user_version").fetchone()[0] == LATEST_VERSION == 8
         assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert c.execute("PRAGMA foreign_key_check").fetchall() == []
         names = {r[0] for r in c.execute("SELECT name FROM sqlite_master")}

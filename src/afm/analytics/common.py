@@ -2,8 +2,9 @@
 
 Reglas comunes: todo en céntimos enteros; se trabaja sobre las líneas de `v_ledger` (los
 movimientos divididos cuentan por sus partes y su resto, cada una con su categoría); las líneas
-de categorías con naturaleza «transferencia» no cuentan como ingresos ni gastos; el filtro de
-cuentas `cuentas` es una secuencia de ids (``None`` = todas; secuencia vacía = ninguna).
+de categorías con naturaleza «transferencia» y las de movimientos vinculados como transferencia
+entre cuentas (`afm.db.transfers`) no cuentan como ingresos ni gastos, ni siquiera filtrando
+una sola cuenta ni con una categoría normal; el filtro de cuentas `cuentas` es una secuencia de ids (``None`` = todas; secuencia vacía = ninguna).
 """
 from __future__ import annotations
 
@@ -98,7 +99,8 @@ def query(conn: sqlite3.Connection, select: str, desde: DateLike, hasta: DateLik
           cuentas: Sequence[int] | None, *, where: str = "", params: Sequence[Any] = (),
           tail: str = "") -> list[sqlite3.Row]:
     """SELECT sobre las líneas de los movimientos del rango, sin transferencias y con filtro de
-    cuentas.
+    cuentas. Excluye siempre las líneas de movimientos vinculados como transferencia (cualquiera
+    que sea su categoría y aunque se filtre una sola cuenta) y las de categoría «transferencia».
 
     Alias disponibles: ``t`` (v_ledger: una línea por movimiento sin dividir, por parte y por
     resto distinto de cero; ``t.id`` es el id del movimiento y se repite en las líneas de un
@@ -106,12 +108,13 @@ def query(conn: sqlite3.Connection, select: str, desde: DateLike, hasta: DateLik
     ``t.amount_cents`` y ``t.category_id`` son los de la línea), ``c`` (categories, LEFT JOIN:
     ``c.id`` es NULL si la línea no tiene categoría) y ``p`` (categories, LEFT JOIN: la categoría principal
     de ``c``; es NULL si ``c`` ya es principal o no hay categoría). La categoría principal de un
-    línea es ``COALESCE(p.id, c.id)``. La exclusión de transferencias mira ``c.nature``.
+    línea es ``COALESCE(p.id, c.id)``. La exclusión por categoría mira ``c.nature``; la de vinculados, ``v_transfer_tx``.
     """
     sql = (f"SELECT {select} FROM v_ledger t "
            "LEFT JOIN categories c ON c.id = t.category_id "
            "LEFT JOIN categories p ON p.id = c.parent_id "
-           "WHERE t.op_date >= ? AND t.op_date <= ? AND COALESCE(c.nature, '') <> 'transferencia'")
+           "WHERE t.op_date >= ? AND t.op_date <= ? AND COALESCE(c.nature, '') <> 'transferencia' "
+           "AND NOT EXISTS (SELECT 1 FROM v_transfer_tx x WHERE x.transaction_id = t.id)")
     args: list[Any] = [to_iso(desde), to_iso(hasta)]
     if cuentas is not None:
         ids = [int(i) for i in cuentas]

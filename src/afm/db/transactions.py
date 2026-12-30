@@ -102,6 +102,8 @@ def _where(f: TransactionFilter, *, skip_category: bool = False) -> tuple[str, l
         cl.append("t.amount_cents < 0")
     elif f.kind is not None:
         raise ValueError(f"kind inválido: {f.kind!r}")
+    if f.hide_transfers:
+        cl.append("NOT EXISTS (SELECT 1 FROM v_transfer_tx x WHERE x.transaction_id = t.id)")
     if f.tag_id is not None:
         cl.append("EXISTS (SELECT 1 FROM transaction_tags tt "
                   "WHERE tt.transaction_id = t.id AND tt.tag_id = ?)")
@@ -132,12 +134,18 @@ def _attach_tags(conn: sqlite3.Connection, txs: list[Transaction]) -> None:
 
 
 def _attach(conn: sqlite3.Connection, txs: list[Transaction]) -> None:
-    """Rellena las etiquetas y las partes de los movimientos (una consulta por bloque)."""
+    """Rellena las etiquetas, las partes y la transferencia de los movimientos (una consulta
+    por bloque)."""
+    from afm.db.transfers import transfers_many  # transfers.py importa este módulo
+
     _attach_tags(conn, txs)
     if txs:
-        splits = get_splits_many(conn, [t.id for t in txs])
+        ids = [t.id for t in txs]
+        splits = get_splits_many(conn, ids)
+        transfers = transfers_many(conn, ids)
         for t in txs:
             t.splits = splits.get(t.id, [])
+            t.transfer = transfers.get(t.id)
 
 
 def list_transactions(conn: sqlite3.Connection, f: TransactionFilter | None = None, *,
@@ -220,12 +228,13 @@ def list_ai_candidates(conn: sqlite3.Connection, *, tx_ids: Iterable[int] | None
     """Movimientos sin categoría y sin origen (``category_source = 'none'``), por id.
 
     Excluye los divididos sin resto (las partes lo reparten todo y la categoría del movimiento
-    no se usaría). Si se dan `tx_ids` o `import_id`, solo los de ese conjunto; sin ninguno,
+    no se usaría) y los vinculados como transferencia. Si se dan `tx_ids` o `import_id`, solo los de ese conjunto; sin ninguno,
     todos. No carga etiquetas ni partes.
     """
     base = ("SELECT * FROM v_transactions v WHERE category_id IS NULL AND category_source = 'none' "
             "AND COALESCE((SELECT SUM(s.amount_cents) FROM transaction_splits s "
-            "WHERE s.transaction_id = v.id) <> v.amount_cents, 1)")
+            "WHERE s.transaction_id = v.id) <> v.amount_cents, 1) "
+            "AND NOT EXISTS (SELECT 1 FROM v_transfer_tx x WHERE x.transaction_id = v.id)")
     extra, args = "", []
     if import_id is not None:
         extra, args = " AND import_id = ?", [import_id]
