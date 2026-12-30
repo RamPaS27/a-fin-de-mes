@@ -56,6 +56,7 @@ REQUIRED = [
     "calendar-clock",
     "link",
     "unlink",
+    "circle-check",
 ]
 
 

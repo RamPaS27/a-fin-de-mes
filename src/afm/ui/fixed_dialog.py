@@ -37,6 +37,12 @@ def month_abbreviation(month: int) -> str:
     return name[:1].upper() + name[1:]
 
 
+def month_name(month: int) -> str:
+    """Nombre local completo del mes (1-12), con la inicial en mayúscula."""
+    name = QLocale().monthName(month, QLocale.LongFormat)
+    return name[:1].upper() + name[1:]
+
+
 class _MonthLimit(QWidget):
     """Mes opcional `YYYY-MM`: casilla, mes y año."""
 
